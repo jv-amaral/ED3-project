@@ -3,10 +3,66 @@
 #include <stdlib.h>
 #include <string.h>
 #include "funcionalidades.h"
+#include "auxiliares/arquivos.h"
 #include "auxiliares/grafo.h"
 #include "auxiliares/leitura.h"
+#include "auxiliares/ordenacao.h"
 
 static const char mensagem_falha[] = "Falha na execução da funcionalidade.";
+
+// func 15: ordena em memoria um binario do trabalho 1 ou 2 e gera um novo arquivo sem removidos.
+void ordenar_arquivo(void)
+{
+    char *nome_entrada = ler_valor();
+    int tipo_arquivo = 0;
+    char *nome_saida = NULL;
+    int qtd_campos = 0;
+
+    if (nome_entrada == NULL || scanf("%d", &tipo_arquivo) != 1 ||
+        (nome_saida = ler_valor()) == NULL || scanf("%d", &qtd_campos) != 1)
+    {
+        free(nome_entrada);
+        free(nome_saida);
+        printf("Falha no processamento do arquivo.\n");
+        return;
+    }
+
+    CampoOrdenacao *campos = ler_campos_ordenacao(tipo_arquivo, qtd_campos);
+    if (campos == NULL)
+    {
+        free(nome_entrada);
+        free(nome_saida);
+        printf("Falha no processamento do arquivo.\n");
+        return;
+    }
+
+    // abrir_arquivo ja exibe a mensagem de falha se nao abrir ou se o status nao for 1
+    FILE *entrada = abrir_arquivo(nome_entrada, "rb");
+    if (entrada == NULL)
+    {
+        free(campos);
+        free(nome_entrada);
+        free(nome_saida);
+        return;
+    }
+
+    int sucesso;
+    if (tipo_arquivo == 1)
+        sucesso = ordenar_arquivo_conexoes(entrada, nome_saida, campos, qtd_campos);
+    else
+        sucesso = ordenar_arquivo_pops(entrada, nome_saida, campos, qtd_campos);
+
+    fclose(entrada);
+    free(campos);
+
+    if (sucesso)
+        BinarioNaTela(nome_saida);
+    else
+        printf("Falha no processamento do arquivo.\n");
+
+    free(nome_entrada);
+    free(nome_saida);
+}
 
 // le o nome e o campo de juncao. devolve o binario no inicio ou null em falha.
 // quem chama fecha o arquivo e decide a mensagem da funcionalidade.

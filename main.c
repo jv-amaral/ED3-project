@@ -55,6 +55,9 @@ int main(void)
         case 14:
             atualiza_registro();
             break;
+        case 15:
+            ordenar_arquivo();
+            break;
         case 17:
             exibir_grafo();
             break;
