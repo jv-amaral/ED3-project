@@ -54,6 +54,13 @@ int main(void)
             break;
         case 14:
             atualiza_registro();
+            break;
+        case 17:
+            exibir_grafo();
+            break;
+        case 18:
+            quantidade_de_ciclos();
+            break;
     }
 
     return 0;

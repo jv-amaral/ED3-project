@@ -2,11 +2,11 @@
 
 Autores: João Vitor Amaral Santos (16812120) e Victor Hugo Albertino e Silva (16903448).
 
-O programa reúne as funcionalidades de conexões entre pontos de presença (`conectaPoPs`, Trabalho 1) e de pontos de presença (`PoPs`, Trabalho 2). O código está em C e grava os arquivos binários campo a campo.
+O programa em C manipula as conexões do Trabalho 1 e os pontos de presença (PoPs) do Trabalho 2. No Trabalho 3, usa os dois binários ordenados para construir um grafo da rede em memória.
 
 ## estado atual do trabalho
 
-As funcionalidades **1 a 13 estão implementadas**. A funcionalidade **14 ainda está pendente**. A função 13 insere PoPs com Worst Fit e atualiza o índice primário; a documentação da atualização 14 permanece abaixo para orientar a conclusão.
+Esta branch oferece as funcionalidades **1 a 14, 17 e 18**. As opções 17 e 18 recebem diretamente os arquivos já ordenados.
 
 | Opção | Operação | Dados | Situação |
 | --- | --- | --- | --- |
@@ -23,7 +23,9 @@ As funcionalidades **1 a 13 estão implementadas**. A funcionalidade **14 ainda 
 | 11 | Buscar por critérios e índice | PoPs | Implementada |
 | 12 | Remover e atualizar o índice | PoPs | Implementada |
 | 13 | Inserir com Worst Fit e atualizar o índice | PoPs | Implementada |
-| 14 | Atualizar com Worst Fit e atualizar o índice | PoPs | Pendente |
+| 14 | Atualizar com Worst Fit e atualizar o índice | PoPs | Implementada |
+| 17 | Exibir listas de adjacência | PoPs e conexões | Implementada |
+| 18 | Contar ciclos simples | PoPs e conexões | Implementada |
 
 ## organização dos arquivos
 
@@ -32,16 +34,18 @@ main.c                   escolha da funcionalidade
 estruturas.h             estruturas e tamanhos em disco
 funcionalidades.h        declaracoes das funcionalidades
 funcionalidades.c        funcionalidades 1 a 7
-funcionalidades2.c       funcionalidades 8 a 13; futura 14
+funcionalidades2.c       funcionalidades 8 a 14
+funcionalidades3.c       entrada e execução das funcionalidades 17 e 18
 auxiliares/
     arquivos.c / .h      abertura, cabecalhos, status e exibicao binaria
     leitura.c / .h       csv, terminal, leitura de registros e liberacao dos nomes
     escrita.c / .h       gravacao, impressao, remocao, insercao e atualizacao
     busca.c / .h         criterios das conexoes e dos pops
     indice.c / .h        vetor de indice, busca binaria e persistencia
+    grafo.c / .h         TAD Grafo, listas de adjacência e contagem de ciclos
 ```
 
-Os dois formatos compartilham os cinco módulos auxiliares. As rotinas específicas de cada formato têm tipos diferentes; não há uma pasta separada para o Trabalho 1. A futura função 14 deve ser acrescentada a `funcionalidades2.c`, com os auxiliares necessários nos módulos existentes e sua chamada no `main.c`.
+O TAD Grafo reutiliza os leitores de cabeçalhos e registros dos dois formatos.
 
 Os comentários do código usam letras minúsculas, sem acentos ou cedilha. Acima das funções, explicam finalidade, retorno e efeitos sobre o cursor ou a memória; dentro delas, explicam os principais blocos de processamento.
 
@@ -65,7 +69,7 @@ Cada execução recebe **uma funcionalidade** pela entrada padrão. Para usar ou
 - No CSV, campos vazios ou compostos apenas de espaços representam nulos.
 - Na mesma busca, todos os pares campo/valor precisam ser satisfeitos.
 - Uma busca ou remoção sem resultado não impede o processamento das solicitações seguintes.
-- A mensagem de falha é `Falha no processamento do arquivo.`.
+- As opções 1 a 14 usam a mensagem `Falha no processamento do arquivo.`. Nas opções 17 e 18, a mensagem é `Falha na execução da funcionalidade.`.
 - As consultas sem resultado exibem `Registro inexistente.`. A remoção 12 exibe os binários finais mesmo se não houver registros correspondentes.
 - As operações que exigem saída binária fecham os arquivos antes de chamar `BinarioNaTela`.
 
@@ -141,7 +145,7 @@ A ordem de entrada é `idPoPs idPoPsConectado velocidade unidadeMedida`. Reaprov
 
 Cada atualização contém uma lista de critérios de busca seguida de uma lista dos novos valores. Campos não informados são preservados. Ao final, exibe o binário atualizado.
 
-## funcionalidades 8 a 13: PoPs
+## funcionalidades 8 a 14: PoPs
 
 A criação identifica as colunas do CSV pelo cabeçalho. O arquivo fornecido possui uma coluna inicial de numeração, que é ignorada. Os quatro campos de dados são `idPoPs`, `nomePoPs`, `nomePais` e `siglaPais`.
 
@@ -203,11 +207,7 @@ A entrada contém `idPoPs nomePoPs nomePais siglaPais`. Os identificadores devem
 
 O número de PoPs ativos aumenta em cada inserção; o total de removidos diminui apenas quando há reaproveitamento. `inserir_no_indice` acrescenta o identificador e o offset usado na posição correta do vetor ordenado. Ao final, salva o índice e o cabeçalho atualizado, fecha os arquivos e exibe dados primeiro, índice depois.
 
-## funcionalidade pendente para concluir o Trabalho 2
-
-**O comando abaixo representa a sintaxe prevista pelo enunciado e ainda não está disponível no programa.**
-
-### 14. atualização com Worst Fit — pendente
+### 14. atualização com Worst Fit
 
 ```text
 14 PoPs.bin indexaPoPs.bin 1
@@ -215,7 +215,7 @@ O número de PoPs ativos aumenta em cada inserção; o total de removidos diminu
 2 nomePoPs "PARIS" nomePais "FRANCE"
 ```
 
-Cada solicitação contém os critérios de busca e, na linha seguinte, os campos a atualizar. A implementação deverá:
+Cada solicitação contém os critérios de busca e, na linha seguinte, os campos a atualizar.
 
 - Usar a mesma seleção da função 11, inclusive o índice quando houver `idPoPs`.
 - Preservar campos não informados e aceitar `NULO` para os campos que permitem nulos.
@@ -224,7 +224,31 @@ Cada solicitação contém os critérios de busca e, na linha seguinte, os campo
 - Atualizar identificador e offset no índice quando mudarem e processar cada registro selecionado uma vez por solicitação.
 - Continuar após uma solicitação sem resultados e exibir os dois binários ao terminar.
 
-A nova rotina deve reutilizar a leitura, os critérios, a escrita de registros, a lista de removidos e o índice já existentes. Não é necessário criar mais categorias de auxiliares.
+## funcionalidades 17 e 18 do Trabalho 3
+
+O primeiro arquivo contém os PoPs ordenados por `idPoPs`. O segundo contém as conexões ordenadas por `idPoPs` e depois por `idPoPsConectado`. Ambos os campos de junção devem ser `idPoPs`.
+
+### 17. exibir o grafo
+
+```text
+17 arquivoPoPs.bin idPoPs arquivoConexoes.bin idPoPs
+```
+
+`carregar_grafo` monta um vetor ordenado com todos os PoPs ativos e localiza as extremidades das conexões por busca binária. Cada vértice guarda os nomes lidos do binário e uma lista de vizinhos em ordem crescente de ID. Uma ligação entre dois PoPs ativos aparece nas duas listas. Se o mesmo par aparecer também no sentido inverso, o grafo conserva o peso do primeiro registro. A rotina `liberar_grafo` libera os nomes, as listas e o vetor.
+
+O peso é armazenado em Gbps e exibido em Mbps, usando 1 Gbps = 1024 Mbps. Uma velocidade ou unidade nula produz o peso `NULO`.
+
+A formatação provisória segue o exemplo de Frankfurt da página 8. Cada PoP com vizinhos ocupa uma linha, com seus dados uma vez e, em seguida, o ID e a velocidade de cada vizinho. Os PoPs isolados permanecem no grafo e são omitidos da impressão. Essa convenção está concentrada em `imprimir_adjacencias` e aguarda confirmação no run.codes.
+
+### 18. contar os ciclos simples
+
+```text
+18 arquivoPoPs.bin idPoPs arquivoConexoes.bin idPoPs
+```
+
+A opção 18 reconstrói o mesmo grafo e exibe apenas `Quantidade de ciclos: N`. A busca em profundidade marca os vértices do caminho atual e desfaz a marcação ao voltar. Cada ciclo parte do seu menor ID e fecha em uma única orientação. Um quadrado com uma diagonal tem três ciclos simples (os dois triângulos e o próprio quadrado). Um grafo acíclico produz `Quantidade de ciclos: 0`.
+
+No teste com `pops_ord.bin` e `conecta_ord_treated.bin`, o grafo tinha 108 vértices, 125 arestas e 250 entradas nas listas. Os PoPs 40, 80 e 100 tinham grau zero. A opção 18 retornou `Quantidade de ciclos: 3559`.
 
 ## formatos binários e consistência
 
@@ -246,7 +270,7 @@ O campo `nroPares` das conexões aumenta na criação e na reutilização de um 
 
 Nos PoPs, a remoção diminui `nroPoPs`, aumenta `nroRegRem` e mantém `proxByteOffset`. A quantidade de removidos e o encadeamento precisam permanecer coerentes também após as futuras inserções e atualizações.
 
-## testes e revisão até a conclusão
+## histórico de testes dos Trabalhos 1 e 2
 
 A última bateria de testes de implementação registrou:
 
@@ -256,7 +280,7 @@ A última bateria de testes de implementação registrou:
 
 Após implementar a função 13, a compilação passou sem avisos. Passaram 32 cenários da inserção, com comparação dos dados e do índice byte a byte, incluindo encaixe exato, sobra, lista vazia, espaço insuficiente, empates e inserções após remoções. As baterias das funções 1 a 7 e 8 a 12 também passaram novamente. Não houve submissão ao run.codes.
 
-Na revisão final da inserção 13 e da futura atualização 14, verificar:
+O roteiro de revisão das funcionalidades 13 e 14 inclui os seguintes casos.
 
 - Inserção ao final, em espaço maior, em espaço exato e quando o maior removido ainda é pequeno demais.
 - Inserções e atualizações seguidas, com lista vazia, um elemento, vários elementos e empate de tamanho.
@@ -265,13 +289,10 @@ Na revisão final da inserção 13 e da futura atualização 14, verificar:
 - Campos nulos, nenhum resultado, vários resultados, todos removidos e registros ativos com lixo ao final.
 - O fluxo completo `8 → 9 → 13 → 14 → 12 → 10/11`, em execuções separadas, e os testes disponíveis da disciplina.
 
-## preparação da entrega final
-
-O trabalho ainda precisa da implementação e validação da função 14 e da revisão final de todas as operações para ser considerado concluído.
+## preparação da entrega do Trabalho 2
 
 Para fechar a entrega, seguir esta ordem:
 
-- Concluir 14, declarar sua função em `funcionalidades.h` e acrescentar o caso no `main.c`.
 - Atualizar o estado das funcionalidades, os exemplos e os testes deste README e do relatório somente depois de validar o código.
 - Conferir nomes e números USP dos dois integrantes no comentário inicial de `main.c` e os comentários das funções.
 - Compilar a partir dos fontes e verificar as saídas e os formatos exigidos pelo enunciado.
