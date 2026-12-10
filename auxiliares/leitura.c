@@ -276,6 +276,9 @@ int ler_registro(FILE *arquivo, RegistroPoP *registro)
 // libera os nomes guardados no registro e deixa os ponteiros vazios.
 void liberar_registro(RegistroPoP *registro)
 {
+    // liberar a memória dos dois nomes 
+    // colocar NULL nos ponteiros
+    
     free(registro->nomePoPs);
     free(registro->nomePais);
     // depois da liberacao, o registro nao deve continuar apontando para esses textos
