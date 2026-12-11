@@ -207,3 +207,42 @@ void quantidade_de_ciclos(void)
         printf("Quantidade de ciclos: %" PRIu64 "\n", quantidade);
     liberar_grafo(grafo);
 }
+
+// func 20: carrega o grafo da 17 e calcula n caminhos minimos com parada obrigatoria.
+void caminho_minimo(void)
+{
+    Grafo *grafo = ler_grafo_da_entrada();
+    int n;
+    if (grafo == NULL || scanf("%d", &n) != 1 || n < 0)
+    {
+        puts(mensagem_falha);
+        liberar_grafo(grafo);
+        return;
+    }
+
+    for (int i = 0; i < n; i++)
+    {
+        int vez, origem, destino, parada;
+        if (scanf("%d %d %d %d", &vez, &origem, &destino, &parada) != 4)
+        {
+            puts(mensagem_falha);
+            break;
+        }
+
+        double comprimento;
+        if (!caminho_minimo_com_parada(grafo, origem, destino, parada, &comprimento))
+        {
+            puts(mensagem_falha);
+            break;
+        }
+
+        if (comprimento < 0.0)
+            printf("Comprimento do caminho entre %d e %d parando em %d: -1\n",
+                   origem, destino, parada);
+        else
+            printf("Comprimento do caminho entre %d e %d parando em %d: %.0f Mbps\n",
+                   origem, destino, parada, comprimento);
+    }
+
+    liberar_grafo(grafo);
+}

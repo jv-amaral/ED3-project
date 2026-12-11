@@ -17,6 +17,11 @@ void imprimir_adjacencias(const Grafo *grafo);
 // ou 0 se faltar memoria para a busca ou se a contagem exceder uint64_t.
 int contar_ciclos(const Grafo *grafo, uint64_t *quantidade);
 
+// calcula o menor caminho em Mbps entre origem e destino passando por parada.
+// grava o valor em comprimento (ou -1 se nao existir caminho); devolve 0 se faltar memoria.
+int caminho_minimo_com_parada(const Grafo *grafo, int id_origem, int id_destino,
+                              int id_parada, double *comprimento);
+
 // libera as listas, os nomes de cada pop, o vetor de vertices e o proprio grafo.
 void liberar_grafo(Grafo *grafo);
 

@@ -276,3 +276,75 @@ int contar_ciclos(const Grafo *grafo, uint64_t *quantidade)
     free(no_caminho);
     return sucesso;
 }
+
+// executa dijkstra a partir de inicio usando a soma das velocidades em Gbps.
+// ignora arestas com velocidade nula (-1); devolve 0 se faltar memoria.
+static int dijkstra(const Grafo *grafo, int inicio, double *dist)
+{
+    int n = grafo->quantidade;
+    char *visitado = calloc(n, sizeof(char));
+    if (visitado == NULL)
+        return 0;
+
+    for (int i = 0; i < n; i++)
+        dist[i] = -1.0;
+    dist[inicio] = 0.0;
+
+    for (int passo = 0; passo < n; passo++)
+    {
+        int atual = -1;
+        for (int i = 0; i < n; i++)
+        {
+            if (!visitado[i] && dist[i] >= 0.0 &&
+                (atual == -1 || dist[i] < dist[atual]))
+                atual = i;
+        }
+        if (atual == -1)
+            break;
+
+        visitado[atual] = 1;
+        for (const Aresta *a = grafo->vertices[atual].vizinhos; a != NULL; a = a->proxima)
+        {
+            // arestas sem velocidade disponivel nao participam do caminho
+            if (a->velocidade_gbps < 0.0 || visitado[a->vizinho])
+                continue;
+            double nova_dist = dist[atual] + a->velocidade_gbps;
+            if (dist[a->vizinho] < 0.0 || nova_dist < dist[a->vizinho])
+                dist[a->vizinho] = nova_dist;
+        }
+    }
+
+    free(visitado);
+    return 1;
+}
+
+// calcula o menor caminho em Mbps de origem ate destino passando por parada.
+// como o grafo e nao direcionado, basta rodar dijkstra uma vez saindo da parada.
+int caminho_minimo_com_parada(const Grafo *grafo, int id_origem, int id_destino,
+                              int id_parada, double *comprimento)
+{
+    int origem = buscar_vertice(grafo, id_origem);
+    int destino = buscar_vertice(grafo, id_destino);
+    int parada = buscar_vertice(grafo, id_parada);
+    if (origem < 0 || destino < 0 || parada < 0)
+    {
+        *comprimento = -1.0;
+        return 1;
+    }
+
+    double *dist = malloc(grafo->quantidade * sizeof(double));
+    if (dist == NULL)
+        return 0;
+
+    int sucesso = dijkstra(grafo, parada, dist);
+    if (sucesso)
+    {
+        if (dist[origem] < 0.0 || dist[destino] < 0.0)
+            *comprimento = -1.0;
+        else
+            *comprimento = (dist[origem] + dist[destino]) * MBPS_POR_GBPS;
+    }
+
+    free(dist);
+    return sucesso;
+}

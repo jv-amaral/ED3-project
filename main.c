@@ -67,6 +67,9 @@ int main(void)
         case 18:
             quantidade_de_ciclos();
             break;
+        case 20:
+            caminho_minimo();
+            break;
     }
 
     return 0;
