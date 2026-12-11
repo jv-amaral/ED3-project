@@ -13,25 +13,20 @@ static const char mensagem_falha[] = "Falha na execução da funcionalidade.";
 // func 15: ordena em memoria um binario do trabalho 1 ou 2 e gera um novo arquivo sem removidos.
 void ordenar_arquivo(void)
 {
-    char *nome_entrada = ler_valor();
-    int tipo_arquivo = 0;
-    char *nome_saida = NULL;
-    int qtd_campos = 0;
+    char nome_entrada[100];
+    char nome_saida[100];
+    int tipo_arquivo;
+    int qtd_campos;
 
-    if (nome_entrada == NULL || scanf("%d", &tipo_arquivo) != 1 ||
-        (nome_saida = ler_valor()) == NULL || scanf("%d", &qtd_campos) != 1)
+    if (scanf("%99s %d %99s %d", nome_entrada, &tipo_arquivo, nome_saida, &qtd_campos) != 4)
     {
-        free(nome_entrada);
-        free(nome_saida);
         printf("Falha no processamento do arquivo.\n");
         return;
     }
 
-    CampoOrdenacao *campos = ler_campos_ordenacao(tipo_arquivo, qtd_campos);
+    int *campos = ler_campos_ordenacao(tipo_arquivo, qtd_campos);
     if (campos == NULL)
     {
-        free(nome_entrada);
-        free(nome_saida);
         printf("Falha no processamento do arquivo.\n");
         return;
     }
@@ -41,8 +36,6 @@ void ordenar_arquivo(void)
     if (entrada == NULL)
     {
         free(campos);
-        free(nome_entrada);
-        free(nome_saida);
         return;
     }
 
@@ -59,9 +52,106 @@ void ordenar_arquivo(void)
         BinarioNaTela(nome_saida);
     else
         printf("Falha no processamento do arquivo.\n");
+}
 
-    free(nome_entrada);
-    free(nome_saida);
+// func 16: faz a juncao dos arquivos ordenados de pops e conexoes por idPoPs.
+void juncao_arquivos(void)
+{
+    char nome_pops[100], campo_pops[32];
+    char nome_con[100], campo_con[32];
+
+    if (scanf("%99s %31s %99s %31s", nome_pops, campo_pops, nome_con, campo_con) != 4 ||
+        strcmp(campo_pops, "idPoPs") != 0 || strcmp(campo_con, "idPoPs") != 0)
+    {
+        printf("Falha no processamento do arquivo.\n");
+        return;
+    }
+
+    FILE *arq_pops = abrir_arquivo(nome_pops, "rb");
+    if (arq_pops == NULL)
+        return;
+    FILE *arq_con = abrir_arquivo(nome_con, "rb");
+    if (arq_con == NULL)
+    {
+        fclose(arq_pops);
+        return;
+    }
+
+    CabecalhoPoPs cab_pops = ler_cabecalho(arq_pops);
+    CabecalhoConexoes cab_con = ler_cabecalho_conexoes(arq_con);
+    if (ferror(arq_pops) || ferror(arq_con) || cab_pops.nroPoPs < 0 || cab_con.proxRRN < 0)
+    {
+        fclose(arq_pops);
+        fclose(arq_con);
+        printf("Falha no processamento do arquivo.\n");
+        return;
+    }
+
+    RegistroPoP pop;
+    RegistroConexao con;
+    int tem_pop;
+    int tem_con;
+
+    // posiciona no primeiro registro ativo de cada arquivo ordenado
+    while ((tem_pop = ler_registro(arq_pops, &pop)) && pop.removido == '1')
+        ;
+    while ((tem_con = ler_conexao(arq_con, &con)) && con.removido == '1')
+        ;
+
+    int encontrados = 0;
+    while (tem_pop && tem_con)
+    {
+        if (pop.idPoPs < con.idPoPs)
+        {
+            liberar_registro(&pop);
+            while ((tem_pop = ler_registro(arq_pops, &pop)) && pop.removido == '1')
+                ;
+        }
+        else if (pop.idPoPs > con.idPoPs)
+        {
+            while ((tem_con = ler_conexao(arq_con, &con)) && con.removido == '1')
+                ;
+        }
+        else
+        {
+            // mostra o pop uma vez seguido de todas as conexoes com o mesmo idPoPs
+            printf("%d %s %s %s", pop.idPoPs,
+                   pop.nomePoPs[0] == '\0' ? "NULO" : pop.nomePoPs,
+                   pop.nomePais[0] == '\0' ? "NULO" : pop.nomePais,
+                   pop.siglaPais[0] == '$' ? "NULO" : pop.siglaPais);
+
+            while (tem_con && con.idPoPs == pop.idPoPs)
+            {
+                printf(" %d ", con.idPoPsConectado);
+                if (con.velocidade == -1)
+                    printf("NULO ");
+                else
+                    printf("%d ", con.velocidade);
+
+                if (con.unidade_medida == '$')
+                    printf("NULO");
+                else
+                    printf("%c", con.unidade_medida);
+
+                while ((tem_con = ler_conexao(arq_con, &con)) && con.removido == '1')
+                    ;
+            }
+            printf("\n");
+            encontrados++;
+
+            liberar_registro(&pop);
+            while ((tem_pop = ler_registro(arq_pops, &pop)) && pop.removido == '1')
+                ;
+        }
+    }
+
+    if (tem_pop)
+        liberar_registro(&pop);
+    if (encontrados == 0)
+        printf("Registro inexistente.\n");
+
+    fclose(arq_pops);
+    fclose(arq_con);
 }
 
 // le o nome e o campo de juncao. devolve o binario no inicio ou null em falha.

@@ -58,6 +58,9 @@ int main(void)
         case 15:
             ordenar_arquivo();
             break;
+        case 16:
+            juncao_arquivos();
+            break;
         case 17:
             exibir_grafo();
             break;

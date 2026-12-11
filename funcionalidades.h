@@ -18,6 +18,7 @@ void remover_registros(void);
 void inserir_registros(void);
 void atualiza_registro(void);
 void ordenar_arquivo(void);
+void juncao_arquivos(void);
 void exibir_grafo(void);
 void quantidade_de_ciclos(void);
 
