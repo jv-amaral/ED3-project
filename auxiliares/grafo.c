@@ -278,11 +278,11 @@ int contar_ciclos(const Grafo *grafo, uint64_t *quantidade)
 }
 
 // executa dijkstra a partir de inicio usando a soma das velocidades em Gbps.
-// ignora arestas com velocidade nula (-1); devolve 0 se faltar memoria.
+// dist[i] guarda a menor soma ate o vertice i (-1 indica nao alcancado); devolve 0 se faltar memoria.
 static int dijkstra(const Grafo *grafo, int inicio, double *dist)
 {
     int n = grafo->quantidade;
-    char *visitado = calloc(n, sizeof(char));
+    char *visitado = calloc(n, sizeof(char)); // marca vertices ja fechados
     if (visitado == NULL)
         return 0;
 
@@ -292,6 +292,7 @@ static int dijkstra(const Grafo *grafo, int inicio, double *dist)
 
     for (int passo = 0; passo < n; passo++)
     {
+        // escolhe o vertice nao visitado com menor distancia conhecida
         int atual = -1;
         for (int i = 0; i < n; i++)
         {
@@ -303,9 +304,9 @@ static int dijkstra(const Grafo *grafo, int inicio, double *dist)
             break;
 
         visitado[atual] = 1;
+        // relaxa todas as arestas com velocidade valida saindo do vertice atual
         for (const Aresta *a = grafo->vertices[atual].vizinhos; a != NULL; a = a->proxima)
         {
-            // arestas sem velocidade disponivel nao participam do caminho
             if (a->velocidade_gbps < 0.0 || visitado[a->vizinho])
                 continue;
             double nova_dist = dist[atual] + a->velocidade_gbps;
@@ -326,6 +327,7 @@ int caminho_minimo_com_parada(const Grafo *grafo, int id_origem, int id_destino,
     int origem = buscar_vertice(grafo, id_origem);
     int destino = buscar_vertice(grafo, id_destino);
     int parada = buscar_vertice(grafo, id_parada);
+    // se algum dos tres pops nao existir no grafo, nao ha caminho possivel
     if (origem < 0 || destino < 0 || parada < 0)
     {
         *comprimento = -1.0;
@@ -339,6 +341,7 @@ int caminho_minimo_com_parada(const Grafo *grafo, int id_origem, int id_destino,
     int sucesso = dijkstra(grafo, parada, dist);
     if (sucesso)
     {
+        // soma dist(parada -> origem) + dist(parada -> destino) e converte para Mbps
         if (dist[origem] < 0.0 || dist[destino] < 0.0)
             *comprimento = -1.0;
         else

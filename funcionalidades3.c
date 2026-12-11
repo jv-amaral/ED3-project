@@ -89,59 +89,66 @@ void juncao_arquivos(void)
 
     RegistroPoP pop;
     RegistroConexao con;
-    int tem_pop;
-    int tem_con;
-
-    // posiciona no primeiro registro ativo de cada arquivo ordenado
-    while ((tem_pop = ler_registro(arq_pops, &pop)) && pop.removido == '1')
-        ;
-    while ((tem_con = ler_conexao(arq_con, &con)) && con.removido == '1')
-        ;
-
+    int tem_pop = ler_registro(arq_pops, &pop);
+    int tem_con = ler_conexao(arq_con, &con);
     int encontrados = 0;
+
+    // percorre os dois arquivos ordenados em paralelo (merge join)
     while (tem_pop && tem_con)
     {
+        // ignora eventuais registros removidos antes de comparar os ids
+        if (pop.removido == '1')
+        {
+            tem_pop = ler_registro(arq_pops, &pop);
+            continue;
+        }
+        if (con.removido == '1')
+        {
+            tem_con = ler_conexao(arq_con, &con);
+            continue;
+        }
+
         if (pop.idPoPs < con.idPoPs)
         {
+            // pop sem conexao correspondente: avanca no arquivo de pops
             liberar_registro(&pop);
-            while ((tem_pop = ler_registro(arq_pops, &pop)) && pop.removido == '1')
-                ;
+            tem_pop = ler_registro(arq_pops, &pop);
         }
         else if (pop.idPoPs > con.idPoPs)
         {
-            while ((tem_con = ler_conexao(arq_con, &con)) && con.removido == '1')
-                ;
+            // conexao sem pop correspondente: avanca no arquivo de conexoes
+            tem_con = ler_conexao(arq_con, &con);
         }
         else
         {
-            // mostra o pop uma vez seguido de todas as conexoes com o mesmo idPoPs
+            // imprime o pop uma vez seguido de todas as conexoes com o mesmo idPoPs
             printf("%d %s %s %s", pop.idPoPs,
                    pop.nomePoPs[0] == '\0' ? "NULO" : pop.nomePoPs,
                    pop.nomePais[0] == '\0' ? "NULO" : pop.nomePais,
                    pop.siglaPais[0] == '$' ? "NULO" : pop.siglaPais);
 
-            while (tem_con && con.idPoPs == pop.idPoPs)
+            while (tem_con && (con.removido == '1' || con.idPoPs == pop.idPoPs))
             {
-                printf(" %d ", con.idPoPsConectado);
-                if (con.velocidade == -1)
-                    printf("NULO ");
-                else
-                    printf("%d ", con.velocidade);
+                if (con.removido == '0')
+                {
+                    printf(" %d ", con.idPoPsConectado);
+                    if (con.velocidade == -1)
+                        printf("NULO ");
+                    else
+                        printf("%d ", con.velocidade);
 
-                if (con.unidade_medida == '$')
-                    printf("NULO");
-                else
-                    printf("%c", con.unidade_medida);
-
-                while ((tem_con = ler_conexao(arq_con, &con)) && con.removido == '1')
-                    ;
+                    if (con.unidade_medida == '$')
+                        printf("NULO");
+                    else
+                        printf("%c", con.unidade_medida);
+                }
+                tem_con = ler_conexao(arq_con, &con);
             }
             printf("\n");
             encontrados++;
 
             liberar_registro(&pop);
-            while ((tem_pop = ler_registro(arq_pops, &pop)) && pop.removido == '1')
-                ;
+            tem_pop = ler_registro(arq_pops, &pop);
         }
     }
 
@@ -212,10 +219,10 @@ void quantidade_de_ciclos(void)
 void caminho_minimo(void)
 {
     Grafo *grafo = ler_grafo_da_entrada();
-    int n;
+    int n; // quantidade de consultas de caminho minimo
     if (grafo == NULL || scanf("%d", &n) != 1 || n < 0)
     {
-        puts(mensagem_falha);
+        printf("Falha na execução da funcionalidade.\n");
         liberar_grafo(grafo);
         return;
     }
@@ -225,17 +232,18 @@ void caminho_minimo(void)
         int vez, origem, destino, parada;
         if (scanf("%d %d %d %d", &vez, &origem, &destino, &parada) != 4)
         {
-            puts(mensagem_falha);
+            printf("Falha na execução da funcionalidade.\n");
             break;
         }
 
         double comprimento;
         if (!caminho_minimo_com_parada(grafo, origem, destino, parada, &comprimento))
         {
-            puts(mensagem_falha);
+            printf("Falha na execução da funcionalidade.\n");
             break;
         }
 
+        // comprimento negativo indica ausencia de caminho ou pop inexistente no grafo
         if (comprimento < 0.0)
             printf("Comprimento do caminho entre %d e %d parando em %d: -1\n",
                    origem, destino, parada);
