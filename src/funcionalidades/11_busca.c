@@ -31,8 +31,16 @@ void busca(void)
         fclose(binario);
         return;
     }
+    // cada pop ativo tem uma entrada no indice. o cabecalho dos dados
+    // fornece a quantidade sem precisar percorrer o indice para conta-la.
+    CabecalhoPoPs cabecalho = ler_cabecalho(binario);
     int total_indices = 0;
-    IndicePoPs *vetor_indices = carregar_indice(index, &total_indices);
+    IndicePoPs *vetor_indices = NULL;
+    if (!ferror(binario) && !feof(binario))
+    {
+        total_indices = cabecalho.nroPoPs;
+        vetor_indices = carregar_indice(index, &total_indices);
+    }
     fclose(index);
     if (vetor_indices == NULL)
     {

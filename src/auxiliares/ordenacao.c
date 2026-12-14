@@ -1,15 +1,18 @@
-#define _POSIX_C_SOURCE 200809L
-#include <fcntl.h>
+#define _GNU_SOURCE
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
 #include "arquivos.h"
 #include "escrita.h"
 #include "leitura.h"
 #include "ordenacao.h"
 
-typedef int (*Comparador)(const void *a, const void *b, const int *campos, int qtd_campos);
+// o contexto pertence a uma unica ordenacao e e passado diretamente ao comparador.
+typedef struct
+{
+    const void *registros;
+    const int *campos;
+    int quantidade;
+} CriteriosOrdenacao;
 
 // compara inteiros ou caracteres com nulos no fim. devolve zero em empate,
 // valor negativo se a vem antes de b ou positivo se a vem depois.
@@ -81,13 +84,17 @@ int *ler_campos_ordenacao(int tipo_arquivo, int qtd_campos)
 }
 
 // compara duas conexoes na ordem pedida. devolve o sinal da primeira
-// diferenca ou zero se todos os campos escolhidos coincidirem.
-static int comparar_conexoes(const void *p1, const void *p2, const int *campos, int qtd_campos)
+// diferenca entre os campos ou, em empate, entre as posicoes originais.
+static int comparar_conexoes(const void *p1, const void *p2, void *contexto)
 {
-    const RegistroConexao *a = p1;
-    const RegistroConexao *b = p2;
+    const CriteriosOrdenacao *criterios = contexto;
+    const RegistroConexao *registros = criterios->registros;
+    const int *campos = criterios->campos;
+    int ia = *(const int *)p1, ib = *(const int *)p2;
+    const RegistroConexao *a = &registros[ia];
+    const RegistroConexao *b = &registros[ib];
 
-    for (int i = 0; i < qtd_campos; i++)
+    for (int i = 0; i < criterios->quantidade; i++)
     {
         int res = 0;
         if (campos[i] == 0)
@@ -101,17 +108,22 @@ static int comparar_conexoes(const void *p1, const void *p2, const int *campos, 
         if (res != 0)
             return res;
     }
-    return 0;
+    // desempata pela posicao original para preservar a ordem do arquivo.
+    return (ia > ib) - (ia < ib);
 }
 
 // compara dois pops na ordem pedida. devolve o sinal da primeira
-// diferenca ou zero se todos os campos escolhidos coincidirem.
-static int comparar_pops(const void *p1, const void *p2, const int *campos, int qtd_campos)
+// diferenca entre os campos ou, em empate, entre as posicoes originais.
+static int comparar_pops(const void *p1, const void *p2, void *contexto)
 {
-    const RegistroPoP *a = p1;
-    const RegistroPoP *b = p2;
+    const CriteriosOrdenacao *criterios = contexto;
+    const RegistroPoP *registros = criterios->registros;
+    const int *campos = criterios->campos;
+    int ia = *(const int *)p1, ib = *(const int *)p2;
+    const RegistroPoP *a = &registros[ia];
+    const RegistroPoP *b = &registros[ib];
 
-    for (int i = 0; i < qtd_campos; i++)
+    for (int i = 0; i < criterios->quantidade; i++)
     {
         int res = 0;
         if (campos[i] == 0)
@@ -125,87 +137,25 @@ static int comparar_pops(const void *p1, const void *p2, const int *campos, int 
         if (res != 0)
             return res;
     }
-    return 0;
+    // desempata pela posicao original para preservar a ordem do arquivo.
+    return (ia > ib) - (ia < ib);
 }
 
-// intercala duas metades ordenadas do vetor generico usando o buffer auxiliar.
-static void intercalar(char *vetor, char *aux, size_t tam, int inicio, int meio, int fim,
-                       Comparador comparar, const int *campos, int qtd_campos)
+// ordena somente as posicoes dos registros em memoria com qsort_r.
+// o chamador libera o vetor devolvido. retorna null se faltar memoria.
+static int *ordenar_posicoes(const void *registros, int quantidade, const int *campos,
+                             int qtd_campos, int (*comparar)(const void *, const void *, void *))
 {
-    int esq = inicio;   // cursor da metade esquerda
-    int dir = meio + 1; // cursor da metade direita
-    int pos = inicio;   // proxima posicao no vetor auxiliar
-
-    while (esq <= meio && dir <= fim)
-    {
-        // em empate, escolhe a esquerda para manter a ordenacao estavel
-        if (comparar(vetor + esq * tam, vetor + dir * tam, campos, qtd_campos) <= 0)
-            memcpy(aux + (pos++) * tam, vetor + (esq++) * tam, tam);
-        else
-            memcpy(aux + (pos++) * tam, vetor + (dir++) * tam, tam);
-    }
-    while (esq <= meio)
-        memcpy(aux + (pos++) * tam, vetor + (esq++) * tam, tam);
-    while (dir <= fim)
-        memcpy(aux + (pos++) * tam, vetor + (dir++) * tam, tam);
-
-    // devolve o trecho ja ordenado para o vetor original
-    memcpy(vetor + inicio * tam, aux + inicio * tam, (fim - inicio + 1) * tam);
-}
-
-// divide o vetor recursivamente e intercala as metades com merge sort.
-static void merge_sort(char *vetor, char *aux, size_t tam, int inicio, int fim,
-                       Comparador comparar, const int *campos, int qtd_campos)
-{
-    if (inicio >= fim)
-        return;
-
-    int meio = inicio + (fim - inicio) / 2;
-    merge_sort(vetor, aux, tam, inicio, meio, comparar, campos, qtd_campos);
-    merge_sort(vetor, aux, tam, meio + 1, fim, comparar, campos, qtd_campos);
-    intercalar(vetor, aux, tam, inicio, meio, fim, comparar, campos, qtd_campos);
-}
-
-// ordena com merge sort, liberando o vetor auxiliar ao terminar.
-// devolve 1 em sucesso ou 0 se nao conseguir reservar o vetor.
-static int ordenar_vetor(void *vetor, int qtd, size_t tam, Comparador comparar,
-                         const int *campos, int qtd_campos)
-{
-    if (qtd <= 1)
-        return 1;
-
-    char *aux = malloc(qtd * tam);
-    if (aux == NULL)
-        return 0;
-
-    merge_sort(vetor, aux, tam, 0, qtd - 1, comparar, campos, qtd_campos);
-    free(aux);
-    return 1;
-}
-
-// abre a saida sem apagar os dados ate conferir a identidade dos arquivos.
-// devolve null em falha ou a saida vazia no inicio, para o chamador fechar.
-static FILE *abrir_saida_distinta(FILE *entrada, const char *nome_saida)
-{
-    int descritor = open(nome_saida, O_WRONLY | O_CREAT, 0666);
-    if (descritor == -1)
+    int *ordem = malloc((quantidade > 0 ? quantidade : 1) * sizeof(*ordem));
+    if (ordem == NULL)
         return NULL;
 
-    // dispositivo e inode identificam o arquivo mesmo com outro nome ou link.
-    // a verificacao e o truncamento usam o mesmo descritor, sem reabrir o caminho.
-    struct stat origem, destino;
-    if (fstat(fileno(entrada), &origem) != 0 || fstat(descritor, &destino) != 0 ||
-        (origem.st_dev == destino.st_dev && origem.st_ino == destino.st_ino) ||
-        ftruncate(descritor, 0) != 0)
-    {
-        close(descritor);
-        return NULL;
-    }
+    for (int i = 0; i < quantidade; i++)
+        ordem[i] = i;
 
-    FILE *saida = fdopen(descritor, "wb");
-    if (saida == NULL)
-        close(descritor);
-    return saida;
+    CriteriosOrdenacao criterios = {registros, campos, qtd_campos};
+    qsort_r(ordem, quantidade, sizeof(*ordem), comparar, &criterios);
+    return ordem;
 }
 
 // ordena as conexoes ativas e fecha a saida sem removidos. devolve 1 em sucesso
@@ -241,19 +191,19 @@ int ordenar_arquivo_conexoes(FILE *entrada, const char *nome_saida,
         }
     }
 
+    int *ordem = NULL;
     if (sucesso)
-        sucesso = ordenar_vetor(registros, qtd, sizeof(RegistroConexao),
-                                comparar_conexoes, campos, qtd_campos);
+        ordem = ordenar_posicoes(registros, qtd, campos, qtd_campos, comparar_conexoes);
 
-    // grava o arquivo ordenado com cabecalho limpo (sem pilha de removidos)
-    FILE *saida = sucesso ? abrir_saida_distinta(entrada, nome_saida) : NULL;
+    // abre a saida apenas depois de carregar e ordenar todos os registros.
+    FILE *saida = ordem != NULL ? fopen(nome_saida, "wb") : NULL;
     if (saida != NULL)
     {
         CabecalhoConexoes cab_saida = {'0', -1, 0, 0, 0};
         escrever_cabecalho_conexoes(saida, &cab_saida);
         for (int i = 0; i < qtd; i++)
         {
-            escrever_conexao(saida, &registros[i]);
+            escrever_conexao(saida, &registros[ordem[i]]);
             cab_saida.proxRRN++;
             cab_saida.nroPares++;
         }
@@ -266,6 +216,7 @@ int ordenar_arquivo_conexoes(FILE *entrada, const char *nome_saida,
     else
         sucesso = 0;
 
+    free(ordem);
     free(registros);
     return sucesso;
 }
@@ -317,12 +268,12 @@ int ordenar_arquivo_pops(FILE *entrada, const char *nome_saida,
         registros[qtd++] = reg;
     }
 
+    int *ordem = NULL;
     if (sucesso)
-        sucesso = ordenar_vetor(registros, qtd, sizeof(RegistroPoP),
-                                comparar_pops, campos, qtd_campos);
+        ordem = ordenar_posicoes(registros, qtd, campos, qtd_campos, comparar_pops);
 
-    // grava o arquivo ordenado com cabecalho limpo (sem lista de removidos)
-    FILE *saida = sucesso ? abrir_saida_distinta(entrada, nome_saida) : NULL;
+    // abre a saida apenas depois de carregar e ordenar todos os registros.
+    FILE *saida = ordem != NULL ? fopen(nome_saida, "wb") : NULL;
     if (saida != NULL)
     {
         CabecalhoPoPs cab_saida = {'0', -1, 0, 0, 0};
@@ -330,8 +281,9 @@ int ordenar_arquivo_pops(FILE *entrada, const char *nome_saida,
         cab_saida.proxByteOffset = TAM_CABECALHO;
         for (int i = 0; i < qtd; i++)
         {
-            escrever_registro(saida, &registros[i]);
-            cab_saida.proxByteOffset += registros[i].tamanhoRegistro;
+            const RegistroPoP *atual = &registros[ordem[i]];
+            escrever_registro(saida, atual);
+            cab_saida.proxByteOffset += atual->tamanhoRegistro;
             cab_saida.nroPoPs++;
         }
         cab_saida.status = '1';
@@ -345,6 +297,7 @@ int ordenar_arquivo_pops(FILE *entrada, const char *nome_saida,
 
     for (int i = 0; i < qtd; i++)
         liberar_registro(&registros[i]);
+    free(ordem);
     free(registros);
     return sucesso;
 }

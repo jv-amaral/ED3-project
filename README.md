@@ -54,18 +54,16 @@ src/
         escrita.c              gravação, impressão e alterações de registros
         indice.c               índice primário e alterações dos arquivos indexados
         leitura.c              CSV, terminal e registros binários
-        ordenacao.c            ordenação estável e gravação da saída da opção 15
+        ordenacao.c            comparação e ordenação em memória da opção 15
         entrada_grafo.c        leitura dos argumentos e carga do grafo nas opções 17 a 20
         grafo.c                representação interna do grafo e algoritmos
-testes/
-    regressao.sh               testes locais e comparação com os binários da disciplina
 ```
 
 O tipo `Grafo` é opaco. O módulo `entrada_grafo.c` abre os dois arquivos, chama `carregar_grafo` e fecha os arquivos. Cada funcionalidade libera o grafo após concluir suas consultas.
 
 ## compilação e execução
 
-Na raiz do projeto, use GCC e Make em ambiente POSIX. Os formatos binários pressupõem `int` de 4 bytes e `int64_t` de 8 bytes.
+Na raiz do projeto, use GCC e Make em Linux com glibc. A opção 15 usa a versão GNU de `qsort_r`, habilitada por `_GNU_SOURCE` em `ordenacao.c`. Os formatos binários pressupõem `int` de 4 bytes e `int64_t` de 8 bytes.
 
 ```sh
 make clean
@@ -77,16 +75,34 @@ O Makefile usa `-Iinclude` e compila `main.c`, `src/funcionalidades/*.c` e `src/
 
 Cada execução recebe uma opção pela entrada padrão. As opções 19 e 20 processam várias consultas na mesma execução. Operações de escrita podem alterar o mesmo binário em execuções sucessivas.
 
-### testes locais
+### entrega do Trabalho 3 no run.codes
 
-Após compilar, rode a bateria com Bash e as ferramentas do GNU Coreutils. Para incluir as comparações com os cinco arquivos da disciplina, passe o caminho do ZIP e tenha `unzip` instalado.
+Na raiz do projeto, execute o comando abaixo no terminal para empacotar a entrega. A compilação e a execução pelo Makefile independem do utilitário `zip`.
 
 ```sh
-bash testes/regressao.sh
-bash testes/regressao.sh ~/Downloads/Arquivos-20261213.zip
+zip -q -FS trabalho-3.zip Makefile main.c include/*.h src/funcionalidades/*.c src/auxiliares/*.c
 ```
 
-O script cria os dados de teste em uma pasta temporária. Ele verifica a leitura de registros reaproveitados, o índice, a proteção da entrada da 15 e consultas de grafo. Com o ZIP, também compara os dois binários ordenados byte a byte e confere as opções 16 a 19 com dados da disciplina.
+O ZIP contém `Makefile` e `main.c` na raiz, os cabeçalhos em `include/` e os fontes em `src/funcionalidades/` e `src/auxiliares/`. O executável, o README e os dados de teste ficam fora do pacote. Gere o ZIP novamente após qualquer alteração nos fontes, cabeçalhos ou Makefile.
+
+Para conferir o pacote em uma pasta vazia, execute na raiz do projeto, ajustando o caminho do ZIP de dados da disciplina se necessário.
+
+```sh
+pasta=$(mktemp -d)
+unzip -q trabalho-3.zip -d "$pasta"
+make -C "$pasta"
+unzip -q ~/Downloads/Arquivos-20261213.zip -d "$pasta"
+(
+    cd "$pasta" || exit 1
+    make -s run <<'FIM'
+19 pops_ord.bin idPoPs conecta_ord_treated.bin idPoPs 2
+1 57 58
+2 3 9
+FIM
+)
+```
+
+Com esses dados, confira os valores de 301 Mbps e 10240 Mbps, nessa ordem. Envie `trabalho-3.zip` ao run.codes.
 
 ## entradas e saídas comuns
 
@@ -189,7 +205,7 @@ Cria ou sobrescreve o binário, grava os registros de tamanho variável e exibe 
 9 PoPs.bin indexaPoPs.bin
 ```
 
-Indexa somente registros ativos. O índice contém pares de identificador e byte offset, ordenados por identificador. A saída é a soma binária do índice.
+Indexa somente registros ativos. A opção 9 mantém o `qsort()` do Trabalho 2 para ordenar os pares de identificador e byte offset por identificador. Em seguida, grava o índice primário exigido pelo Trabalho 2 e exibe sua soma binária.
 
 ### 10. listar os PoPs ativos
 
@@ -207,7 +223,7 @@ A ordem de saída é `idPoPs nomePoPs nomePais siglaPais`, um registro por linha
 2 nomePais "GERMANY" siglaPais "DE"
 ```
 
-Se houver critério de `idPoPs`, usa busca binária no vetor do índice e acesso direto ao registro; os demais critérios também são conferidos. Sem identificador, percorre o arquivo sequencialmente.
+A opção 11 lê `nroPoPs` no cabeçalho dos dados para carregar o índice em memória. Se houver critério de `idPoPs`, usa busca binária no vetor, acessa o registro pelo offset e confere os demais critérios. Sem identificador, percorre o arquivo sequencialmente.
 
 ### 12. remover PoPs
 
@@ -252,6 +268,8 @@ Cada solicitação contém os critérios de busca e, na linha seguinte, os campo
 
 ## funcionalidades 15 a 20 do Trabalho 3
 
+As opções 15 a 20 dispensam arquivos de índice. A opção 15 ordena os registros em memória, a 16 percorre os dois arquivos já ordenados e as opções 17 a 20 localizam os PoPs por busca binária no vetor de vértices do TAD `Grafo`.
+
 ### 15. ordenar um arquivo
 
 ```text
@@ -265,7 +283,9 @@ Cada solicitação contém os critérios de busca e, na linha seguinte, os campo
 2 idPoPsConectado
 ```
 
-O tipo 1 identifica conexões e o tipo 2 identifica PoPs. A ordenação por intercalação é estável e deixa nulos por último. A saída contém apenas registros ativos, sem sobras. Antes de apagar o conteúdo da saída, a opção compara o dispositivo e o inode dos arquivos abertos. Se ambos identificarem o mesmo arquivo, preserva o original e exibe `Falha no processamento do arquivo.`.
+O tipo 1 identifica conexões e o tipo 2 identifica PoPs. A opção 15 usa `qsort_r()` para ordenar um vetor de posições em memória. O comparador de cada formato recebe os registros e a lista de campos em ordem de prioridade. Valores nulos ficam por último. Quando todos os campos escolhidos coincidem, a posição original desempata e preserva a ordem de entrada. A saída contém apenas registros ativos, sem sobras.
+
+Antes de abrir a saída para escrita, a opção usa `stat()` para comparar o dispositivo e o inode dos dois caminhos. Se ambos identificarem o mesmo arquivo, preserva o original e exibe `Falha no processamento do arquivo.`.
 
 ### 16. juntar PoPs e conexões
 
@@ -339,7 +359,13 @@ Cada consulta informa número, origem, destino e parada. Como o grafo é não di
 
 Nas conexões, o início de um registro é `17 + RRN * 18`. Nos PoPs, `tamanhoRegistro` inclui o registro inteiro: 19 bytes fixos, dois delimitadores e os nomes. Os campos variáveis terminam em `|`, sem gravar `\0`; a sigla ocupa exatamente dois bytes. Sigla nula é `$$`; nome nulo é representado apenas por seu delimitador.
 
-Os registros removidos são pulados com `fseek`, sem carregar seus dados campo a campo. Nos registros ativos, o leitor desconta os campos e seus delimitadores e só usa `fseek` se houver sobra. A quantidade de entradas do índice é calculada pelo tamanho do arquivo, descontando o cabeçalho. Cada par é lido uma vez, campo a campo. Um índice consistente com apenas o cabeçalho é válido.
+Os registros removidos são pulados com `fseek`, sem carregar seus dados campo a campo. Nos registros ativos, o leitor desconta os campos e seus delimitadores e só usa `fseek` se houver sobra.
+
+Nas opções 11 a 14, cada PoP ativo corresponde a um par de identificador e offset no índice. O campo `nroPoPs` do arquivo de dados já informa quantos pares ler. O programa aloca o vetor uma vez e lê cada par campo a campo, em uma única passagem. A opção 13 reserva também o espaço para o lote de inserções.
+
+Quando `nroPoPs` é zero, um índice consistente contém apenas o byte de status. Se faltarem pares ou sobrarem bytes após a última entrada esperada, o carregamento falha antes de qualquer alteração nos arquivos.
+
+Apenas a função `BinarioNaTela`, fornecida pela disciplina, usa `ftell()`. Nas opções 17 a 20, o carregamento do grafo usa `fseek()` e `fgetc()` para conferir o último byte previsto pelo cabeçalho e volta ao primeiro registro.
 
 No início de uma alteração, grava-se somente o status `'0'`. Na finalização dos dados, o status é alterado para `'1'` em memória **antes de gravar o cabeçalho completo uma única vez**. Não se grava o cabeçalho final para depois voltar e modificar apenas esse byte. Na criação, o cabeçalho inicial reserva o início do arquivo. No índice, o cabeçalho inteiro é apenas o próprio byte de status.
 
@@ -365,17 +391,3 @@ O roteiro de revisão das funcionalidades 13 e 14 inclui os seguintes casos.
 - Preservação do índice ordenado, dos offsets, dos contadores e dos status em todas as operações.
 - Campos nulos, nenhum resultado, vários resultados, todos removidos e registros ativos com lixo ao final.
 - O fluxo completo `8 → 9 → 13 → 14 → 12 → 10/11`, em execuções separadas, e os testes disponíveis da disciplina.
-
-## preparação da entrega do Trabalho 2
-
-Para fechar a entrega, seguir esta ordem:
-
-- Atualizar o estado das funcionalidades, os exemplos e os testes deste README e do relatório somente depois de validar o código.
-- Conferir nomes e números USP dos dois integrantes no comentário inicial de `main.c` e os comentários das funções.
-- Compilar a partir dos fontes e verificar as saídas e os formatos exigidos pelo enunciado.
-- Preparar o ZIP com os fontes `.c`, os cabeçalhos `.h` e o `Makefile`, preservando as pastas `include/` e `src/`. CSVs, binários de teste e o executável não são necessários para compilar.
-- Extrair o ZIP em uma pasta limpa e conferir `make` e `make run` antes da submissão ao run.codes.
-- Gravar o vídeo de até sete minutos com os dois integrantes, webcam e participação equilibrada, explicando cada funcionalidade e sua implementação.
-- Entregar o link do vídeo no e-disciplinas com os dados pedidos e conferir se o link pode ser acessado.
-
-O relatório atualizado está em [RELATORIO_MUDANCAS.pdf](RELATORIO_MUDANCAS.pdf).

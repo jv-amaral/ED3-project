@@ -18,6 +18,8 @@ typedef struct
 int iniciar_alteracao_pops(ArquivoIndexado *arquivo, int insercoes);
 void finalizar_alteracao_pops(ArquivoIndexado *arquivo, int erro);
 
+// quantidade deve apontar para o numero de pops ativos do cabecalho de dados.
+// o chamador libera o vetor devolvido. em falha, devolve null.
 IndicePoPs *carregar_indice(FILE *arquivo, int *quantidade);
 int buscar_no_indice(IndicePoPs *indice, int quantidade, int id);
 int comparar_indices(const void *primeiro, const void *segundo);

@@ -1,3 +1,4 @@
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include "arquivos.h"
@@ -52,12 +53,15 @@ void liberar_grafo(Grafo *grafo)
     free(grafo);
 }
 
-// confere se o arquivo inclui ate o ultimo bloco, mesmo quando um salto
-// sobre lixo ou removidos puder passar do fim. devolve 1 com o cursor de
-// volta ao primeiro registro ou 0 se o arquivo estiver incompleto ou inacessivel.
+// testa o ultimo byte previsto pelo cabecalho, pois um salto sobre um removido
+// pode passar do fim sem erro. devolve 1 com o cursor no primeiro registro
+// ou 0 se o arquivo estiver truncado ou algum posicionamento falhar.
 static int conferir_tamanho(FILE *arquivo, int cabecalho, int64_t fim)
 {
-    return fseek(arquivo, 0, SEEK_END) == 0 && ftell(arquivo) >= fim &&
+    if (fim == cabecalho)
+        return 1;
+    return fim > cabecalho && fim - 1 <= LONG_MAX &&
+           fseek(arquivo, (long)(fim - 1), SEEK_SET) == 0 && fgetc(arquivo) != EOF &&
            fseek(arquivo, cabecalho, SEEK_SET) == 0;
 }
 

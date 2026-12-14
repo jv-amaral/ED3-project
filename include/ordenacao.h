@@ -8,12 +8,12 @@
 // quem chama libera o vetor. devolve null se algum parametro for invalido.
 int *ler_campos_ordenacao(int tipo_arquivo, int qtd_campos);
 
-// carrega as conexoes ativas, ordena com merge sort e grava o novo binario sem removidos.
+// carrega as conexoes ativas, ordena com qsort_r e grava o novo binario sem removidos.
 // devolve 1 em sucesso ou 0 em falha de leitura, memoria ou escrita.
 int ordenar_arquivo_conexoes(FILE *entrada, const char *nome_saida,
                              const int *campos, int qtd_campos);
 
-// carrega os pops ativos, ordena com merge sort e grava o novo binario sem removidos.
+// carrega os pops ativos, ordena com qsort_r e grava o novo binario sem removidos.
 // devolve 1 em sucesso ou 0 em falha de leitura, memoria ou escrita.
 int ordenar_arquivo_pops(FILE *entrada, const char *nome_saida,
                          const int *campos, int qtd_campos);

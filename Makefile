@@ -1,15 +1,7 @@
-CC = gcc
-CFLAGS = -Wall -Wextra -g
-FONTES = main.c $(wildcard src/funcionalidades/*.c src/auxiliares/*.c)
+all:
+	gcc -Wall -Wextra -g -Iinclude main.c src/funcionalidades/*.c src/auxiliares/*.c -o programaTrab
 
-.PHONY: all run clean
-
-all: programaTrab
-
-programaTrab: $(FONTES) $(wildcard include/*.h) Makefile
-	$(CC) $(CPPFLAGS) -Iinclude $(CFLAGS) $(FONTES) $(LDFLAGS) $(LDLIBS) -o $@
-
-run: programaTrab
+run:
 	./programaTrab
 
 clean:

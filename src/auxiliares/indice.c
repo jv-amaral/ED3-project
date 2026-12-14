@@ -3,31 +3,23 @@
 #include "indice.h"
 #include "arquivos.h"
 
-// calcula a quantidade pelo tamanho do arquivo e le os pares uma unica vez.
-// em sucesso, o cursor termina no fim e o chamador libera o vetor, mesmo vazio.
-// devolve null em falha de leitura, tamanho invalido ou falta de memoria.
-IndicePoPs *carregar_indice(FILE *arquivo, int *quantidade)
+// le um par por pop ativo e reserva espaco para as insercoes do lote.
+// em sucesso, deixa o cursor no fim e o chamador libera o vetor, mesmo vazio.
+// devolve null em falha de leitura, quantidade invalida ou falta de memoria.
+static IndicePoPs *carregar_indice_com_reserva(FILE *arquivo, int quantidade, int insercoes)
 {
-    *quantidade = 0;
-    if (fseek(arquivo, 0, SEEK_END) != 0)
-        return NULL;
-    long tamanho = ftell(arquivo);
-    if (tamanho < TAM_CABECALHO_INDICE)
-        return NULL;
-
-    long dados = tamanho - TAM_CABECALHO_INDICE;
-    long pares = dados / TAM_REGISTRO_INDICE;
-    if (dados % TAM_REGISTRO_INDICE != 0 || pares > INT_MAX ||
+    if (quantidade < 0 || insercoes < 0 || insercoes > INT_MAX - quantidade ||
         fseek(arquivo, TAM_CABECALHO_INDICE, SEEK_SET) != 0)
         return NULL;
 
     // um indice so com o status tambem precisa de um ponteiro valido.
-    IndicePoPs *indice = calloc(pares > 0 ? pares : 1, sizeof(*indice));
+    int capacidade = quantidade + insercoes;
+    IndicePoPs *indice = calloc(capacidade > 0 ? capacidade : 1, sizeof(*indice));
     if (indice == NULL)
         return NULL;
 
     // a estrutura em memoria pode ter preenchimento entre a chave e o offset.
-    for (int i = 0; i < pares; i++)
+    for (int i = 0; i < quantidade; i++)
     {
         if (fread(&indice[i].idPoPs, sizeof(int), 1, arquivo) != 1 ||
             fread(&indice[i].byteoffset, sizeof(int64_t), 1, arquivo) != 1)
@@ -36,8 +28,21 @@ IndicePoPs *carregar_indice(FILE *arquivo, int *quantidade)
             return NULL;
         }
     }
-    *quantidade = (int)pares;
+
+    // apos o ultimo par esperado, qualquer byte indica sobra no indice.
+    if (fgetc(arquivo) != EOF || ferror(arquivo))
+    {
+        free(indice);
+        return NULL;
+    }
     return indice;
+}
+
+// carrega o indice para consulta, sem reservar novas entradas. o chamador
+// informa o total de pops ativos e libera o vetor. devolve null em falha.
+IndicePoPs *carregar_indice(FILE *arquivo, int *quantidade)
+{
+    return carregar_indice_com_reserva(arquivo, *quantidade, 0);
 }
 
 // abre os dois nomes preenchidos pelo chamador e reserva as entradas do lote.
@@ -56,23 +61,17 @@ int iniciar_alteracao_pops(ArquivoIndexado *arquivo, int insercoes)
     }
 
     arquivo->cabecalho = ler_cabecalho(arquivo->dados);
-    arquivo->indice = carregar_indice(indice, &arquivo->quantidade);
-    int sucesso = arquivo->indice != NULL && !ferror(arquivo->dados) && !feof(arquivo->dados) &&
-                  insercoes >= 0 && insercoes <= INT_MAX - arquivo->quantidade;
-    if (sucesso && insercoes > 0)
+    arquivo->indice = NULL;
+    if (!ferror(arquivo->dados) && !feof(arquivo->dados))
     {
-        size_t capacidade = arquivo->quantidade + insercoes;
-        IndicePoPs *novo = capacidade <= SIZE_MAX / sizeof(*novo)
-                                ? realloc(arquivo->indice, capacidade * sizeof(*novo)) : NULL;
-        if (novo == NULL)
-            sucesso = 0;
-        else
-            arquivo->indice = novo;
+        // o cabecalho ja contabiliza apenas ativos. a reserva da opcao 13
+        // aumenta a capacidade do vetor sem mudar a quantidade de pares lidos.
+        arquivo->quantidade = arquivo->cabecalho.nroPoPs;
+        arquivo->indice = carregar_indice_com_reserva(indice, arquivo->quantidade, insercoes);
     }
 
-    if (!sucesso)
+    if (arquivo->indice == NULL)
     {
-        free(arquivo->indice);
         fclose(indice);
         fclose(arquivo->dados);
         puts("Falha no processamento do arquivo.");
