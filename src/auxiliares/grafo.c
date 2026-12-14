@@ -415,14 +415,9 @@ int calcular_fluxo_maximo(const Grafo *grafo, int id_origem, int id_destino, int
     int origem = buscar_vertice(grafo, id_origem);
     int destino = buscar_vertice(grafo, id_destino);
     *fluxo = -1;
-    if (origem < 0 || destino < 0)
+    // o fluxo exige dois pops existentes e distintos.
+    if (origem < 0 || destino < 0 || origem == destino)
         return 1;
-    if (origem == destino)
-    {
-        // sem deslocamento nao ha transferencia entre vertices distintos.
-        *fluxo = 0;
-        return 1;
-    }
 
     size_t ligacoes = contar_ligacoes_conhecidas(grafo);
     if (ligacoes == 0)

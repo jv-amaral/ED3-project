@@ -336,7 +336,7 @@ Fluxo máximo entre 3 e 9: 10240 Mbps
 
 Cada consulta começa pelo número da execução, seguido de origem e destino. O algoritmo de Edmonds–Karp usa uma rede residual nova para cada par. Cada ligação começa com a mesma capacidade nos dois sentidos, em Mbps. A busca em largura encontra um caminho com capacidade disponível. O menor valor desse caminho é descontado dos arcos usados e somado aos arcos inversos. O processo se repete até não haver caminho com capacidade positiva. As capacidades e o fluxo total usam inteiros de 64 bits.
 
-Ligações com velocidade ou unidade desconhecida ficam fora da rede residual. Se faltar um PoP ou um caminho com capacidade conhecida, a resposta é `-1` sem unidade. Uma velocidade de zero é conhecida. Se todos os caminhos disponíveis tiverem capacidade zero, a resposta é `0 Mbps`. Para origem e destino iguais e existentes, adotou-se também `0 Mbps`, caso não detalhado no enunciado.
+Ligações com velocidade ou unidade desconhecida ficam fora da rede residual. A resposta é `-1` sem unidade quando origem e destino são iguais, quando falta um PoP ou quando não há caminho com capacidade conhecida. Entre PoPs distintos, se houver caminhos com capacidade conhecida e todos tiverem capacidade zero, a resposta é `0 Mbps`.
 
 ### 20. calcular o caminho mínimo com parada obrigatória
 

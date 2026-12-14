@@ -17,8 +17,9 @@ void imprimir_adjacencias(const Grafo *grafo);
 // ou 0 se faltar memoria para a busca ou se a contagem exceder uint64_t.
 int contar_ciclos(const Grafo *grafo, uint64_t *quantidade);
 
-// grava o fluxo em mbps ou -1 se faltar algum pop ou um caminho de capacidade
-// conhecida. devolve 1 em sucesso e 0 em falha de alocacao ou de soma.
+// grava o fluxo em mbps ou -1 se os pops forem iguais, se faltar algum pop
+// ou se nao houver caminho de capacidade conhecida.
+// devolve 1 em sucesso e 0 em falha de alocacao ou de soma.
 int calcular_fluxo_maximo(const Grafo *grafo, int id_origem, int id_destino, int64_t *fluxo);
 
 // calcula o menor caminho em mbps entre origem e destino passando por parada.
