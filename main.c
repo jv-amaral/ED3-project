@@ -4,11 +4,13 @@
 
 #include <stdio.h>
 #include "funcionalidades.h"
-// le a opcao e encaminha a execucao para a funcionalidade escolhida.
+
+// executa uma opcao da entrada padrao e devolve zero ao encerrar.
 int main(void)
 {
     int funcionalidade;
-    scanf("%d", &funcionalidade);
+    if (scanf("%d", &funcionalidade) != 1)
+        return 0;
 
     // escolhe a operacao informada na entrada padrao
     switch (funcionalidade)
@@ -66,6 +68,9 @@ int main(void)
             break;
         case 18:
             quantidade_de_ciclos();
+            break;
+        case 19:
+            fluxo_maximo();
             break;
         case 20:
             caminho_minimo();

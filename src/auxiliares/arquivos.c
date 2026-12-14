@@ -4,7 +4,7 @@
 // auxiliares compartilhadas pelos trabalhos 1 e 2
 
 // abre o binario e confere o status. se falhar, mostra a mensagem e devolve null.
-// quando o arquivo esta consistente, devolve o ponteiro no inicio.
+// em sucesso, o cursor fica no inicio e quem chama deve fechar o arquivo.
 FILE *abrir_arquivo(char *nome, char *modo)
 {
     FILE *arquivo = fopen(nome, modo);
@@ -16,7 +16,7 @@ FILE *abrir_arquivo(char *nome, char *modo)
         return NULL;
     }
 
-    // o primeiro byte e o status; um arquivo inconsistente nao pode ser utilizado
+    // o primeiro byte e o status. um arquivo inconsistente nao pode ser utilizado
     if (fread(&status, sizeof(char), 1, arquivo) != 1 || status != '1')
     {
         printf("Falha no processamento do arquivo.\n");
@@ -38,7 +38,7 @@ void alterar_status(FILE *arquivo, char status)
     fflush(arquivo);
 }
 
-// soma os bytes do binario e mostra o resultado dividido por 100.
+// soma os bytes do binario, exibe a soma dividida por 100 e fecha o arquivo.
 void BinarioNaTela(char *arquivo)
 {
     FILE *fs;
@@ -119,7 +119,7 @@ CabecalhoPoPs ler_cabecalho(FILE *arquivo)
 }
 
 // grava os campos do cabecalho dos pops a partir do inicio do arquivo.
-// o status usado e o que ja esta na estrutura; o cursor fica no byte 25.
+// o status usado e o que ja esta na estrutura. o cursor fica no byte 25.
 void escrever_cabecalho(FILE *arquivo, CabecalhoPoPs *cabecalho)
 {
     fseek(arquivo, 0, SEEK_SET);

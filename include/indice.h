@@ -2,7 +2,21 @@
 #define INDICE_H
 
 #include <stdio.h>
-#include "../estruturas.h"
+#include "estruturas.h"
+
+// estado em memoria de uma alteracao dos pops e do respectivo indice.
+typedef struct
+{
+    char nome_dados[100];
+    char nome_indice[100];
+    FILE *dados;
+    CabecalhoPoPs cabecalho;
+    IndicePoPs *indice;
+    int quantidade;
+} ArquivoIndexado;
+
+int iniciar_alteracao_pops(ArquivoIndexado *arquivo, int insercoes);
+void finalizar_alteracao_pops(ArquivoIndexado *arquivo, int erro);
 
 IndicePoPs *carregar_indice(FILE *arquivo, int *quantidade);
 int buscar_no_indice(IndicePoPs *indice, int quantidade, int id);

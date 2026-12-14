@@ -2,7 +2,7 @@
 #define ARQUIVOS_H
 
 #include <stdio.h>
-#include "../estruturas.h"
+#include "estruturas.h"
 
 FILE *abrir_arquivo(char *nome, char *modo);
 CabecalhoPoPs ler_cabecalho(FILE *arquivo);

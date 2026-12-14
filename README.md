@@ -6,7 +6,7 @@ O programa em C manipula as conexões do Trabalho 1 e os pontos de presença (Po
 
 ## estado atual do trabalho
 
-Esta branch oferece as funcionalidades **1 a 14, 17 e 18**. As opções 17 e 18 recebem diretamente os arquivos já ordenados.
+A branch `trabalho-3` oferece as funcionalidades **1 a 20**. A opção 15 ordena os arquivos usados pelas opções 16 a 20.
 
 | Opção | Operação | Dados | Situação |
 | --- | --- | --- | --- |
@@ -24,43 +24,69 @@ Esta branch oferece as funcionalidades **1 a 14, 17 e 18**. As opções 17 e 18 
 | 12 | Remover e atualizar o índice | PoPs | Implementada |
 | 13 | Inserir com Worst Fit e atualizar o índice | PoPs | Implementada |
 | 14 | Atualizar com Worst Fit e atualizar o índice | PoPs | Implementada |
+| 15 | Ordenar e compactar um arquivo | Conexões ou PoPs | Implementada |
+| 16 | Juntar arquivos por identificador | PoPs e conexões | Implementada |
 | 17 | Exibir listas de adjacência | PoPs e conexões | Implementada |
 | 18 | Contar ciclos simples | PoPs e conexões | Implementada |
+| 19 | Calcular o fluxo máximo | PoPs e conexões | Implementada |
+| 20 | Calcular o caminho mínimo com parada | PoPs e conexões | Implementada |
 
 ## organização dos arquivos
 
 ```text
-main.c                   escolha da funcionalidade
-estruturas.h             estruturas e tamanhos em disco
-funcionalidades.h        declaracoes das funcionalidades
-funcionalidades.c        funcionalidades 1 a 7
-funcionalidades2.c       funcionalidades 8 a 14
-funcionalidades3.c       entrada e execução das funcionalidades 17 e 18
-auxiliares/
-    arquivos.c / .h      abertura, cabecalhos, status e exibicao binaria
-    leitura.c / .h       csv, terminal, leitura de registros e liberacao dos nomes
-    escrita.c / .h       gravacao, impressao, remocao, insercao e atualizacao
-    busca.c / .h         criterios das conexoes e dos pops
-    indice.c / .h        vetor de indice, busca binaria e persistencia
-    grafo.c / .h         TAD Grafo, listas de adjacência e contagem de ciclos
+main.c                         seleção da funcionalidade
+Makefile                       compilação, execução e limpeza
+include/
+    estruturas.h               registros e tamanhos em disco
+    funcionalidades.h          declarações das vinte opções
+    demais cabeçalhos          interfaces dos módulos auxiliares
+src/
+    funcionalidades/           um arquivo por opção
+        01_leitura_e_gravacao.c
+        ...
+        17_exibir_grafo.c
+        18_quantidade_de_ciclos.c
+        19_fluxo_maximo.c
+        20_caminho_minimo.c
+    auxiliares/
+        arquivos.c             abertura, cabeçalhos, status e soma binária
+        busca.c                critérios e busca indexada
+        escrita.c              gravação, impressão e alterações de registros
+        indice.c               índice primário e alterações dos arquivos indexados
+        leitura.c              CSV, terminal e registros binários
+        ordenacao.c            ordenação estável e gravação da saída da opção 15
+        entrada_grafo.c        leitura dos argumentos e carga do grafo nas opções 17 a 20
+        grafo.c                representação interna do grafo e algoritmos
+testes/
+    regressao.sh               testes locais e comparação com os binários da disciplina
 ```
 
-O TAD Grafo reutiliza os leitores de cabeçalhos e registros dos dois formatos.
-
-Os comentários do código usam letras minúsculas, sem acentos ou cedilha. Acima das funções, explicam finalidade, retorno e efeitos sobre o cursor ou a memória; dentro delas, explicam os principais blocos de processamento.
+O tipo `Grafo` é opaco. O módulo `entrada_grafo.c` abre os dois arquivos, chama `carregar_grafo` e fecha os arquivos. Cada funcionalidade libera o grafo após concluir suas consultas.
 
 ## compilação e execução
 
-Requisitos: GCC e Make. O formato pressupõe inteiros de 4 bytes e inteiros de 64 bits com 8 bytes, conforme o ambiente do trabalho.
+Na raiz do projeto, use GCC e Make em ambiente POSIX. Os formatos binários pressupõem `int` de 4 bytes e `int64_t` de 8 bytes.
 
 ```sh
+make clean
 make
-./programaTrab
+make run
 ```
 
-Também é possível iniciar com `make run`. O comando `make clean` remove apenas o executável. O Makefile compila os fontes da raiz e de `auxiliares/`.
+O Makefile usa `-Iinclude` e compila `main.c`, `src/funcionalidades/*.c` e `src/auxiliares/*.c` com `-Wall -Wextra`. O comando `make` gera `programaTrab` na raiz, `make run` executa o programa e `make clean` remove o executável. Também é possível executar `./programaTrab` diretamente.
 
-Cada execução recebe **uma funcionalidade** pela entrada padrão. Para usar outro comando, execute o programa novamente. Operações de escrita podem modificar o mesmo binário em execuções sucessivas.
+Cada execução recebe uma opção pela entrada padrão. As opções 19 e 20 processam várias consultas na mesma execução. Operações de escrita podem alterar o mesmo binário em execuções sucessivas.
+
+### testes locais
+
+Após compilar, rode a bateria com Bash e as ferramentas do GNU Coreutils. Para incluir as comparações com os cinco arquivos da disciplina, passe o caminho do ZIP e tenha `unzip` instalado.
+
+```sh
+bash testes/regressao.sh
+bash testes/regressao.sh ~/Downloads/Arquivos-20261213.zip
+```
+
+O script cria os dados de teste em uma pasta temporária. Ele verifica a leitura de registros reaproveitados, o índice, a proteção da entrada da 15 e consultas de grafo. Com o ZIP, também compara os dois binários ordenados byte a byte e confere as opções 16 a 19 com dados da disciplina.
 
 ## entradas e saídas comuns
 
@@ -69,8 +95,8 @@ Cada execução recebe **uma funcionalidade** pela entrada padrão. Para usar ou
 - No CSV, campos vazios ou compostos apenas de espaços representam nulos.
 - Na mesma busca, todos os pares campo/valor precisam ser satisfeitos.
 - Uma busca ou remoção sem resultado não impede o processamento das solicitações seguintes.
-- As opções 1 a 14 usam a mensagem `Falha no processamento do arquivo.`. Nas opções 17 e 18, a mensagem é `Falha na execução da funcionalidade.`.
-- As consultas sem resultado exibem `Registro inexistente.`. A remoção 12 exibe os binários finais mesmo se não houver registros correspondentes.
+- As opções 1 a 16 usam a mensagem `Falha no processamento do arquivo.`. Nas opções 17 a 20, a mensagem é `Falha na execução da funcionalidade.`.
+- As buscas de registros sem resultado exibem `Registro inexistente.`. A remoção 12 exibe os binários finais mesmo se não houver registros correspondentes.
 - As operações que exigem saída binária fecham os arquivos antes de chamar `BinarioNaTela`.
 
 A leitura considera o CSV e os comandos nos formatos descritos. Os identificadores do CSV são convertidos com `atoi`, e os tamanhos são calculados diretamente. As verificações ficam na abertura, no status dos arquivos, na organização dos campos e na alocação de memória.
@@ -191,7 +217,7 @@ Se houver critério de `idPoPs`, usa busca binária no vetor do índice e acesso
 3 nomePoPs "FRANKFURT" nomePais "GERMANY" siglaPais "DE"
 ```
 
-Preenche os dados com `$`, inclui o espaço na lista de removidos e retira a chave do índice. A lista permanece ordenada do maior espaço para o menor, para Worst Fit. Em empate de tamanho, a implementação atual coloca o removido mais recente antes. A saída exibe primeiro o binário de dados e depois o índice.
+Preenche os dados com `$`, inclui o espaço na lista de removidos e retira a chave do índice. Cada remoção coloca o espaço no topo da lista. A saída exibe primeiro o binário de dados e depois o índice.
 
 ### 13. inserir PoPs com Worst Fit
 
@@ -203,7 +229,7 @@ Preenche os dados com `$`, inclui o espaço na lista de removidos e retira a cha
 
 A entrada contém `idPoPs nomePoPs nomePais siglaPais`. Os identificadores devem respeitar a restrição de chave primária do arquivo. A rotina `ler_pop_terminal` lê os campos e calcula o tamanho do novo registro.
 
-`inserir_pop` consulta o topo da lista, onde está o maior espaço removido. Se o registro couber, retira esse espaço da lista, mantém sua capacidade e preenche a sobra com `$`. Se a lista estiver vazia ou o maior espaço não servir, acrescenta o registro em `proxByteOffset` e avança esse offset.
+`inserir_pop` percorre a lista para encontrar o maior espaço removido. Em caso de empate, escolhe o primeiro encontrado, que foi removido mais recentemente. Se o registro couber, retira esse espaço da lista, mantém sua capacidade e preenche a sobra com `$`. Se a lista estiver vazia ou o maior espaço não servir, acrescenta o registro em `proxByteOffset` e avança esse offset.
 
 O número de PoPs ativos aumenta em cada inserção; o total de removidos diminui apenas quando há reaproveitamento. `inserir_no_indice` acrescenta o identificador e o offset usado na posição correta do vetor ordenado. Ao final, salva o índice e o cabeçalho atualizado, fecha os arquivos e exibe dados primeiro, índice depois.
 
@@ -224,9 +250,32 @@ Cada solicitação contém os critérios de busca e, na linha seguinte, os campo
 - Atualizar identificador e offset no índice quando mudarem e processar cada registro selecionado uma vez por solicitação.
 - Continuar após uma solicitação sem resultados e exibir os dois binários ao terminar.
 
-## funcionalidades 17 e 18 do Trabalho 3
+## funcionalidades 15 a 20 do Trabalho 3
 
-O primeiro arquivo contém os PoPs ordenados por `idPoPs`. O segundo contém as conexões ordenadas por `idPoPs` e depois por `idPoPsConectado`. Ambos os campos de junção devem ser `idPoPs`.
+### 15. ordenar um arquivo
+
+```text
+15 pops.bin 2 pops_ord.bin 1
+1 idPoPs
+```
+
+```text
+15 conecta_treated.bin 1 conecta_ord_treated.bin 2
+1 idPoPs
+2 idPoPsConectado
+```
+
+O tipo 1 identifica conexões e o tipo 2 identifica PoPs. A ordenação por intercalação é estável e deixa nulos por último. A saída contém apenas registros ativos, sem sobras. Antes de apagar o conteúdo da saída, a opção compara o dispositivo e o inode dos arquivos abertos. Se ambos identificarem o mesmo arquivo, preserva o original e exibe `Falha no processamento do arquivo.`.
+
+### 16. juntar PoPs e conexões
+
+```text
+16 pops_ord.bin idPoPs conecta_ord_treated.bin idPoPs
+```
+
+A junção percorre os dois arquivos em paralelo e reúne as conexões de cada PoP em uma linha. Se não houver correspondências, exibe `Registro inexistente.`.
+
+Nas opções 16 a 20, o primeiro arquivo contém os PoPs ordenados por `idPoPs`. O segundo contém as conexões ordenadas por `idPoPs` e depois por `idPoPsConectado`. Ambos os campos de junção devem ser `idPoPs`.
 
 ### 17. exibir o grafo
 
@@ -250,6 +299,34 @@ A opção 18 reconstrói o mesmo grafo e exibe apenas `Quantidade de ciclos: N`.
 
 No teste com `pops_ord.bin` e `conecta_ord_treated.bin`, o grafo tinha 108 vértices, 125 arestas e 250 entradas nas listas. Os PoPs 40, 80 e 100 tinham grau zero. A opção 18 retornou `Quantidade de ciclos: 3559`.
 
+### 19. calcular o fluxo máximo
+
+```text
+19 pops_ord.bin idPoPs conecta_ord_treated.bin idPoPs 2
+1 57 58
+2 3 9
+```
+
+Com os binários da disciplina, a saída é
+
+```text
+Fluxo máximo entre 57 e 58: 301 Mbps
+Fluxo máximo entre 3 e 9: 10240 Mbps
+```
+
+Cada consulta começa pelo número da execução, seguido de origem e destino. O algoritmo de Edmonds–Karp usa uma rede residual nova para cada par. Cada ligação começa com a mesma capacidade nos dois sentidos, em Mbps. A busca em largura encontra um caminho com capacidade disponível. O menor valor desse caminho é descontado dos arcos usados e somado aos arcos inversos. O processo se repete até não haver caminho com capacidade positiva. As capacidades e o fluxo total usam inteiros de 64 bits.
+
+Ligações com velocidade ou unidade desconhecida ficam fora da rede residual. Se faltar um PoP ou um caminho com capacidade conhecida, a resposta é `-1` sem unidade. Uma velocidade de zero é conhecida. Se todos os caminhos disponíveis tiverem capacidade zero, a resposta é `0 Mbps`. Para origem e destino iguais e existentes, adotou-se também `0 Mbps`, caso não detalhado no enunciado.
+
+### 20. calcular o caminho mínimo com parada obrigatória
+
+```text
+20 pops_ord.bin idPoPs conecta_ord_treated.bin idPoPs 1
+1 57 58 9
+```
+
+Cada consulta informa número, origem, destino e parada. Como o grafo é não direcionado, uma execução de Dijkstra a partir da parada fornece as duas distâncias a somar. Se faltar algum dos três PoPs ou algum trecho, o comprimento exibido é `-1`.
+
 ## formatos binários e consistência
 
 | Característica | Conexões | PoPs |
@@ -257,12 +334,12 @@ No teste com `pops_ord.bin` e `conecta_ord_treated.bin`, o grafo tinha 108 vért
 | Cabeçalho | 17 bytes | 25 bytes |
 | Registro de dados | 18 bytes fixos | 21 bytes mais os nomes, sem contar eventual sobra |
 | Endereço | RRN | Byte offset |
-| Espaços removidos | Pilha LIFO | Lista ordenada por tamanho para Worst Fit |
+| Espaços removidos | Pilha LIFO | Lista encadeada percorrida para Worst Fit |
 | Índice auxiliar | Não utiliza | Cabeçalho de 1 byte e entradas de 12 bytes |
 
 Nas conexões, o início de um registro é `17 + RRN * 18`. Nos PoPs, `tamanhoRegistro` inclui o registro inteiro: 19 bytes fixos, dois delimitadores e os nomes. Os campos variáveis terminam em `|`, sem gravar `\0`; a sigla ocupa exatamente dois bytes. Sigla nula é `$$`; nome nulo é representado apenas por seu delimitador.
 
-Os registros removidos são pulados com `fseek`, sem carregar seus dados campo a campo. O leitor também pula o lixo ao final de um registro ativo reaproveitado.
+Os registros removidos são pulados com `fseek`, sem carregar seus dados campo a campo. Nos registros ativos, o leitor desconta os campos e seus delimitadores e só usa `fseek` se houver sobra. A quantidade de entradas do índice é calculada pelo tamanho do arquivo, descontando o cabeçalho. Cada par é lido uma vez, campo a campo. Um índice consistente com apenas o cabeçalho é válido.
 
 No início de uma alteração, grava-se somente o status `'0'`. Na finalização dos dados, o status é alterado para `'1'` em memória **antes de gravar o cabeçalho completo uma única vez**. Não se grava o cabeçalho final para depois voltar e modificar apenas esse byte. Na criação, o cabeçalho inicial reserva o início do arquivo. No índice, o cabeçalho inteiro é apenas o próprio byte de status.
 
@@ -296,7 +373,7 @@ Para fechar a entrega, seguir esta ordem:
 - Atualizar o estado das funcionalidades, os exemplos e os testes deste README e do relatório somente depois de validar o código.
 - Conferir nomes e números USP dos dois integrantes no comentário inicial de `main.c` e os comentários das funções.
 - Compilar a partir dos fontes e verificar as saídas e os formatos exigidos pelo enunciado.
-- Preparar o ZIP com os fontes `.c`, os cabeçalhos `.h` e o `Makefile`, preservando a pasta `auxiliares/`. CSVs, binários de teste e o executável não são necessários para compilar.
+- Preparar o ZIP com os fontes `.c`, os cabeçalhos `.h` e o `Makefile`, preservando as pastas `include/` e `src/`. CSVs, binários de teste e o executável não são necessários para compilar.
 - Extrair o ZIP em uma pasta limpa e conferir `make` e `make run` antes da submissão ao run.codes.
 - Gravar o vídeo de até sete minutos com os dois integrantes, webcam e participação equilibrada, explicando cada funcionalidade e sua implementação.
 - Entregar o link do vídeo no e-disciplinas com os dados pedidos e conferir se o link pode ser acessado.

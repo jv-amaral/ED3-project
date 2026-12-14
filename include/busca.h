@@ -2,9 +2,9 @@
 #define BUSCA_H
 
 #include <stdio.h>
-#include "../estruturas.h"
+#include "estruturas.h"
 
-// ponteiro nulo significa campo ausente; string vazia significa busca por nulo
+// ponteiro nulo significa campo ausente. string vazia significa busca por nulo
 typedef struct
 {
     int buscar_id;

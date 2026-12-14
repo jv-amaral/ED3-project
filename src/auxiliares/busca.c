@@ -10,7 +10,7 @@
 // os valores devolvidos ficam com -2 nos campos que nao foram informados.
 CriteriosConexoes ler_criterios_conexoes(int quantidade)
 {
-    // -2 significa nao informado; -1 fica reservado para o inteiro nulo
+    // -2 significa nao informado. -1 fica reservado para o inteiro nulo
     CriteriosConexoes criterios = {-2, -2, -2, -2};
 
     for (int i = 0; i < quantidade; i++)
@@ -34,7 +34,7 @@ CriteriosConexoes ler_criterios_conexoes(int quantidade)
     return criterios;
 }
 
-// confere os criterios da conexao; basta um campo diferente para devolver 0.
+// confere os criterios da conexao. basta um campo diferente para devolver 0.
 // quando todos coincidem, o resultado e 1.
 int verificar_conexao(CriteriosConexoes *criterios, RegistroConexao *registro)
 {
@@ -53,7 +53,7 @@ int verificar_conexao(CriteriosConexoes *criterios, RegistroConexao *registro)
 // auxiliares trab. 2
 
 // guarda os pares campo e valor de uma busca de pops.
-// os textos ficam alocados nos criterios devolvidos; quem chama usa liberar_criterios apos a busca.
+// os textos ficam alocados nos criterios devolvidos. quem chama usa liberar_criterios apos a busca.
 CriteriosPoPs ler_criterios(int quantidade)
 {
     CriteriosPoPs criterios;
@@ -101,7 +101,7 @@ CriteriosPoPs ler_criterios(int quantidade)
 }
 
 // confere os campos informados e devolve 1 se todos coincidirem com o pop.
-// ponteiro nulo indica campo nao pedido; texto vazio indica busca por valor nulo.
+// ponteiro nulo indica campo nao pedido. texto vazio indica busca por valor nulo.
 int verificar_criterios(CriteriosPoPs *criterios, RegistroPoP *registro)
 {
     // uma unica diferenca ja elimina o registro, pois os criterios sao combinados com e
@@ -113,7 +113,7 @@ int verificar_criterios(CriteriosPoPs *criterios, RegistroPoP *registro)
         return 0;
     if (criterios->siglaPais != NULL)
     {
-        // no disco, a sigla nula e lixo; para comparar com a entrada, usa texto vazio
+        // no disco, a sigla nula e lixo. para comparar com a entrada, usa texto vazio
         char *sigla = registro->siglaPais[0] == '$' ? "" : registro->siglaPais;
         if (strcmp(criterios->siglaPais, sigla) != 0)
             return 0;
@@ -122,7 +122,7 @@ int verificar_criterios(CriteriosPoPs *criterios, RegistroPoP *registro)
 }
 
 // localiza o id no indice, vai ate seu offset e confere os outros criterios.
-// devolve a posicao no vetor, ou -1 quando nao encontra; na leitura, o cursor passa pelo registro.
+// devolve a posicao no vetor, ou -1 quando nao encontra. na leitura, o cursor passa pelo registro.
 // quando encontra, o chamador usa liberar_registro para descartar os nomes devolvidos.
 int buscar_registro_indexado(FILE *arquivo, IndicePoPs *indice, int quantidade,
                             CriteriosPoPs *criterios, RegistroPoP *registro)

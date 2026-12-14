@@ -2,10 +2,10 @@
 #define ORDENACAO_H
 
 #include <stdio.h>
-#include "../estruturas.h"
+#include "estruturas.h"
 
 // le os pares ordem/campo da entrada e devolve o vetor com os indices dos campos.
-// quem chama libera o vetor; devolve null se algum parametro for invalido.
+// quem chama libera o vetor. devolve null se algum parametro for invalido.
 int *ler_campos_ordenacao(int tipo_arquivo, int qtd_campos);
 
 // carrega as conexoes ativas, ordena com merge sort e grava o novo binario sem removidos.

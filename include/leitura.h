@@ -2,7 +2,7 @@
 #define LEITURA_H
 
 #include <stdio.h>
-#include "../estruturas.h"
+#include "estruturas.h"
 
 int ler_linha_csv(FILE *csv, char **linha, size_t *capacidade);
 int separar_campos_csv(char *linha, char *campos[], int max_campos);

@@ -21,6 +21,7 @@ void ordenar_arquivo(void);
 void juncao_arquivos(void);
 void exibir_grafo(void);
 void quantidade_de_ciclos(void);
+void fluxo_maximo(void);
 void caminho_minimo(void);
 
 #endif

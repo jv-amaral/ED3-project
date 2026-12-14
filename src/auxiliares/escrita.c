@@ -45,7 +45,7 @@ void remover_conexao(FILE *arquivo, CabecalhoConexoes *cabecalho,
     fseek(arquivo, TAM_CABECALHO_CONEXOES + (long)rrn * TAM_REGISTRO_CONEXAO, SEEK_SET);
     fwrite(&registro->removido, sizeof(char), 1, arquivo);
     fwrite(&registro->encadeamento, sizeof(int), 1, arquivo);
-    // apenas os dados viram lixo; a marca e o encadeamento precisam continuar validos
+    // apenas os dados viram lixo. a marca e o encadeamento precisam continuar validos
     for (int i = TAM_CONTROLE_CONEXAO; i < TAM_REGISTRO_CONEXAO; i++)
         fputc('$', arquivo);
 
@@ -110,7 +110,7 @@ void escrever_registro(FILE *arquivo, const RegistroPoP *registro)
     fwrite(&registro->encadeamentoLista, sizeof(int64_t), 1, arquivo);
     fwrite(&registro->idPoPs, sizeof(int), 1, arquivo);
     fwrite(registro->siglaPais, sizeof(char), 2, arquivo);
-    // cada nome e seguido pela barra; nenhum terminador de string vai para o arquivo
+    // cada nome e seguido pela barra. nenhum terminador de string vai para o arquivo
     fwrite(registro->nomePoPs, sizeof(char), tamanho_nome, arquivo);
     fwrite(&delimitador, sizeof(char), 1, arquivo);
     fwrite(registro->nomePais, sizeof(char), tamanho_pais, arquivo);
@@ -167,7 +167,7 @@ int64_t inserir_pop(FILE *arquivo, CabecalhoPoPs *cabecalho, RegistroPoP *regist
     int64_t proximo_maior = -1;
     int tamanho_maior = 0;
 
-    // percorre todos os elos; em empate, conserva o primeiro maior encontrado
+    // percorre todos os elos. em empate, conserva o primeiro maior encontrado
     while (atual != -1)
     {
         int tamanho;
@@ -197,7 +197,7 @@ int64_t inserir_pop(FILE *arquivo, CabecalhoPoPs *cabecalho, RegistroPoP *regist
             fwrite(&proximo_maior, sizeof(int64_t), 1, arquivo);
         }
         cabecalho->nroRegRem--;
-        // conserva a capacidade; o escritor preenche a sobra com lixo
+        // conserva a capacidade. o escritor preenche a sobra com lixo
         registro->tamanhoRegistro = tamanho_maior;
     }
     else
@@ -212,7 +212,7 @@ int64_t inserir_pop(FILE *arquivo, CabecalhoPoPs *cabecalho, RegistroPoP *regist
     return posicao;
 }
 // substitui em memoria apenas os campos informados nos novos valores.
-// os nomes recebem copias alocadas, liberadas com liberar_registro; nao acessa o arquivo.
+// os nomes recebem copias alocadas, liberadas com liberar_registro. nao acessa o arquivo.
 void modifica_registro(RegistroPoP *reg, CriteriosPoPs *NovosValores)
 {
     // o indicador de busca tambem informa se um novo identificador foi fornecido
@@ -220,7 +220,7 @@ void modifica_registro(RegistroPoP *reg, CriteriosPoPs *NovosValores)
     {
         reg->idPoPs = NovosValores->idPoPs;
     }
-    
+
     // um ponteiro nulo indica que o nome nao foi pedido na atualizacao
     if (NovosValores->nomePoPs != NULL)
     {
@@ -239,7 +239,7 @@ void modifica_registro(RegistroPoP *reg, CriteriosPoPs *NovosValores)
         }
     }
 
-    // o pais segue o mesmo tratamento: mantem o anterior se nao foi informado
+    // mantem o pais anterior se o campo nao foi informado
     if (NovosValores->nomePais != NULL)
     {
         free(reg->nomePais); // descarta o pais anterior antes de guardar o novo
@@ -255,8 +255,8 @@ void modifica_registro(RegistroPoP *reg, CriteriosPoPs *NovosValores)
             strcpy(reg->nomePais, NovosValores->nomePais);
         }
     }
-    
-    // a sigla e um vetor fixo: nao precisa de alocacao, e o nulo e representado por lixo
+
+    // a sigla ocupa um vetor fixo e o nulo e representado por lixo
     if (NovosValores->siglaPais != NULL)
     {
         if (strcmp(NovosValores->siglaPais, "") == 0)
@@ -264,14 +264,11 @@ void modifica_registro(RegistroPoP *reg, CriteriosPoPs *NovosValores)
             reg->siglaPais[0] = '$';
             reg->siglaPais[1] = '$';
             reg->siglaPais[2] = '\0';
-        } 
-        else 
+        }
+        else
         {
-            // o terminador fica na memoria; a gravacao usa apenas os dois bytes da sigla
+            // o terminador fica na memoria. a gravacao usa apenas os dois bytes da sigla
             strcpy(reg->siglaPais, NovosValores->siglaPais);
         }
     }
 }
-
-
-

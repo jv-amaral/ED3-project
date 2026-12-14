@@ -2,7 +2,7 @@
 #define ESCRITA_H
 
 #include <stdio.h>
-#include "../estruturas.h"
+#include "estruturas.h"
 #include "busca.h"
 
 void escrever_registro(FILE *arquivo, const RegistroPoP *registro);
@@ -15,7 +15,5 @@ void inserir_conexao(FILE *arquivo, CabecalhoConexoes *cabecalho, RegistroConexa
 void aplicar_atualizacoes_conexao(RegistroConexao *registro, CriteriosConexoes *valores);
 int64_t inserir_pop(FILE *arquivo, CabecalhoPoPs *cabecalho, RegistroPoP *registro);
 void modifica_registro(RegistroPoP *reg, CriteriosPoPs *NovosValores);
-
-
 
 #endif

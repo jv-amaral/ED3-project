@@ -1,5 +1,9 @@
+#define _POSIX_C_SOURCE 200809L
+#include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include "arquivos.h"
 #include "escrita.h"
 #include "leitura.h"
@@ -7,7 +11,8 @@
 
 typedef int (*Comparador)(const void *a, const void *b, const int *campos, int qtd_campos);
 
-// compara inteiros ou caracteres; o marcador de nulo sempre vai para o fim.
+// compara inteiros ou caracteres com nulos no fim. devolve zero em empate,
+// valor negativo se a vem antes de b ou positivo se a vem depois.
 static int comparar_valor(int a, int b, int nulo)
 {
     if (a == b)
@@ -19,7 +24,7 @@ static int comparar_valor(int a, int b, int nulo)
     return a < b ? -1 : 1;
 }
 
-// compara strings variaveis (nulo '\0') ou siglas (nulo '$'), mantendo nulos por ultimo.
+// compara nomes ou siglas, com nulos no fim. o sinal do retorno segue strcmp.
 static int comparar_texto(const char *a, const char *b, char nulo)
 {
     if (a[0] == nulo && b[0] == nulo)
@@ -32,7 +37,7 @@ static int comparar_texto(const char *a, const char *b, char nulo)
 }
 
 // le os n pares (ordem, nome_campo) e monta o vetor com o indice de cada campo.
-// devolve null se o tipo, a ordem ou algum nome de campo for invalido.
+// o chamador libera o vetor. devolve null em falha de leitura, parametro ou memoria.
 int *ler_campos_ordenacao(int tipo_arquivo, int qtd_campos)
 {
     if ((tipo_arquivo != 1 && tipo_arquivo != 2) || qtd_campos <= 0)
@@ -75,7 +80,8 @@ int *ler_campos_ordenacao(int tipo_arquivo, int qtd_campos)
     return campos;
 }
 
-// compara duas conexoes na ordem dos campos escolhidos; so desempata no proximo campo.
+// compara duas conexoes na ordem pedida. devolve o sinal da primeira
+// diferenca ou zero se todos os campos escolhidos coincidirem.
 static int comparar_conexoes(const void *p1, const void *p2, const int *campos, int qtd_campos)
 {
     const RegistroConexao *a = p1;
@@ -98,7 +104,8 @@ static int comparar_conexoes(const void *p1, const void *p2, const int *campos, 
     return 0;
 }
 
-// compara dois pops na ordem dos campos escolhidos; so desempata no proximo campo.
+// compara dois pops na ordem pedida. devolve o sinal da primeira
+// diferenca ou zero se todos os campos escolhidos coincidirem.
 static int comparar_pops(const void *p1, const void *p2, const int *campos, int qtd_campos)
 {
     const RegistroPoP *a = p1;
@@ -159,7 +166,8 @@ static void merge_sort(char *vetor, char *aux, size_t tam, int inicio, int fim,
     intercalar(vetor, aux, tam, inicio, meio, fim, comparar, campos, qtd_campos);
 }
 
-// aloca o vetor auxiliar uma unica vez e ordena qualquer vetor de registros com merge sort.
+// ordena com merge sort, liberando o vetor auxiliar ao terminar.
+// devolve 1 em sucesso ou 0 se nao conseguir reservar o vetor.
 static int ordenar_vetor(void *vetor, int qtd, size_t tam, Comparador comparar,
                          const int *campos, int qtd_campos)
 {
@@ -175,15 +183,41 @@ static int ordenar_vetor(void *vetor, int qtd, size_t tam, Comparador comparar,
     return 1;
 }
 
-// carrega as conexoes ativas em memoria, ordena e grava o novo binario sem removidos.
+// abre a saida sem apagar os dados ate conferir a identidade dos arquivos.
+// devolve null em falha ou a saida vazia no inicio, para o chamador fechar.
+static FILE *abrir_saida_distinta(FILE *entrada, const char *nome_saida)
+{
+    int descritor = open(nome_saida, O_WRONLY | O_CREAT, 0666);
+    if (descritor == -1)
+        return NULL;
+
+    // dispositivo e inode identificam o arquivo mesmo com outro nome ou link.
+    // a verificacao e o truncamento usam o mesmo descritor, sem reabrir o caminho.
+    struct stat origem, destino;
+    if (fstat(fileno(entrada), &origem) != 0 || fstat(descritor, &destino) != 0 ||
+        (origem.st_dev == destino.st_dev && origem.st_ino == destino.st_ino) ||
+        ftruncate(descritor, 0) != 0)
+    {
+        close(descritor);
+        return NULL;
+    }
+
+    FILE *saida = fdopen(descritor, "wb");
+    if (saida == NULL)
+        close(descritor);
+    return saida;
+}
+
+// ordena as conexoes ativas e fecha a saida sem removidos. devolve 1 em sucesso
+// com a entrada apos o ultimo rrn, ou 0 em falha. o chamador fecha a entrada.
 int ordenar_arquivo_conexoes(FILE *entrada, const char *nome_saida,
                              const int *campos, int qtd_campos)
 {
     CabecalhoConexoes cab_entrada = ler_cabecalho_conexoes(entrada);
-    if (ferror(entrada) || cab_entrada.proxRRN < 0)
+    if (ferror(entrada) || feof(entrada) || cab_entrada.proxRRN < 0)
         return 0;
 
-    // reserva espaco para no maximo proxRRN registros (limite de registros no arquivo)
+    // o proximo rrn limita a quantidade de registros no arquivo
     int limite = cab_entrada.proxRRN > 0 ? cab_entrada.proxRRN : 1;
     RegistroConexao *registros = malloc(limite * sizeof(RegistroConexao));
     if (registros == NULL)
@@ -212,7 +246,7 @@ int ordenar_arquivo_conexoes(FILE *entrada, const char *nome_saida,
                                 comparar_conexoes, campos, qtd_campos);
 
     // grava o arquivo ordenado com cabecalho limpo (sem pilha de removidos)
-    FILE *saida = sucesso ? fopen(nome_saida, "wb") : NULL;
+    FILE *saida = sucesso ? abrir_saida_distinta(entrada, nome_saida) : NULL;
     if (saida != NULL)
     {
         CabecalhoConexoes cab_saida = {'0', -1, 0, 0, 0};
@@ -225,7 +259,9 @@ int ordenar_arquivo_conexoes(FILE *entrada, const char *nome_saida,
         }
         cab_saida.status = '1';
         escrever_cabecalho_conexoes(saida, &cab_saida);
-        sucesso = !ferror(saida) && fclose(saida) == 0;
+        sucesso = !ferror(saida);
+        if (fclose(saida) != 0)
+            sucesso = 0;
     }
     else
         sucesso = 0;
@@ -234,12 +270,14 @@ int ordenar_arquivo_conexoes(FILE *entrada, const char *nome_saida,
     return sucesso;
 }
 
-// carrega os pops ativos em memoria, ordena e grava o novo binario sem removidos nem sobra.
+// ordena os pops ativos e fecha a saida sem removidos nem sobra. devolve 1 em
+// sucesso com a entrada no proximo offset, ou 0 em falha. o chamador fecha a entrada.
 int ordenar_arquivo_pops(FILE *entrada, const char *nome_saida,
                          const int *campos, int qtd_campos)
 {
     CabecalhoPoPs cab_entrada = ler_cabecalho(entrada);
-    if (ferror(entrada) || cab_entrada.nroPoPs < 0 || cab_entrada.proxByteOffset < TAM_CABECALHO)
+    if (ferror(entrada) || feof(entrada) || cab_entrada.nroPoPs < 0 ||
+        cab_entrada.proxByteOffset < TAM_CABECALHO)
         return 0;
 
     // reserva espaco exato para os pops ativos indicados no cabecalho
@@ -248,7 +286,7 @@ int ordenar_arquivo_pops(FILE *entrada, const char *nome_saida,
     if (registros == NULL)
         return 0;
 
-    // percorre os registros ate proxByteOffset, guardando apenas os ativos
+    // percorre os registros ate o proximo offset, guardando apenas os ativos
     int qtd = 0;
     int sucesso = 1;
     int64_t pos = TAM_CABECALHO;
@@ -284,7 +322,7 @@ int ordenar_arquivo_pops(FILE *entrada, const char *nome_saida,
                                 comparar_pops, campos, qtd_campos);
 
     // grava o arquivo ordenado com cabecalho limpo (sem lista de removidos)
-    FILE *saida = sucesso ? fopen(nome_saida, "wb") : NULL;
+    FILE *saida = sucesso ? abrir_saida_distinta(entrada, nome_saida) : NULL;
     if (saida != NULL)
     {
         CabecalhoPoPs cab_saida = {'0', -1, 0, 0, 0};
@@ -298,7 +336,9 @@ int ordenar_arquivo_pops(FILE *entrada, const char *nome_saida,
         }
         cab_saida.status = '1';
         escrever_cabecalho(saida, &cab_saida);
-        sucesso = !ferror(saida) && fclose(saida) == 0;
+        sucesso = !ferror(saida);
+        if (fclose(saida) != 0)
+            sucesso = 0;
     }
     else
         sucesso = 0;
