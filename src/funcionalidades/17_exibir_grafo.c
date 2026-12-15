@@ -3,8 +3,10 @@
 #include "entrada_grafo.h"
 #include "grafo.h"
 
-// func 17
-// carrega o grafo, imprime as adjacencias e libera a memoria da consulta.
+/**
+ * Opção 17. Exibe uma linha por PoP com vizinhos, em ordem de ID.
+ * A lista inclui os dois sentidos de cada ligação e mostra os pesos em Mbps.
+ */
 void exibir_grafo(void)
 {
     Grafo *grafo = ler_grafo_da_entrada(NULL);

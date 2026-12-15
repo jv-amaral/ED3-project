@@ -4,13 +4,15 @@
 #include "leitura.h"
 #include "indice.h"
 
-// auxiliares trab. 1
+/**
+ * @file
+ * Buscas e atualizações usam os mesmos pares de campo e valor. Um campo
+ * omitido fica fora das comparações e mantém o valor anterior na atualização.
+ */
 
-// le os campos usados na busca ou na atualizacao de conexoes.
-// os valores devolvidos ficam com -2 nos campos que nao foram informados.
 CriteriosConexoes ler_criterios_conexoes(int quantidade)
 {
-    // -2 significa nao informado. -1 fica reservado para o inteiro nulo
+    // Omitido vale -2. NULO vale -1 para números e '$' para a unidade.
     CriteriosConexoes criterios = {-2, -2, -2, -2};
 
     for (int i = 0; i < quantidade; i++)
@@ -28,17 +30,13 @@ CriteriosConexoes ler_criterios_conexoes(int quantidade)
             criterios.velocidade = numero;
         else if (strcmp(campo, "unidadeMedida") == 0)
             criterios.unidadeMedida = valor[0] == '\0' ? '$' : valor[0];
-        // o texto foi convertido ou teve seu caractere copiado para o criterio
         free(valor);
     }
     return criterios;
 }
 
-// confere os criterios da conexao. basta um campo diferente para devolver 0.
-// quando todos coincidem, o resultado e 1.
 int verificar_conexao(CriteriosConexoes *criterios, RegistroConexao *registro)
 {
-    // somente campos diferentes de -2 participam da comparacao
     if (criterios->idPoPs != -2 && criterios->idPoPs != registro->idPoPs)
         return 0;
     if (criterios->idPoPsConectado != -2 && criterios->idPoPsConectado != registro->idPoPsConectado)
@@ -50,16 +48,13 @@ int verificar_conexao(CriteriosConexoes *criterios, RegistroConexao *registro)
     return 1;
 }
 
-// auxiliares trab. 2
-
-// guarda os pares campo e valor de uma busca de pops.
-// os textos ficam alocados nos criterios devolvidos. quem chama usa liberar_criterios apos a busca.
+// O ID tem um indicador próprio. Para os textos, NULL indica ausência do
+// campo nos critérios e a string vazia representa uma busca por NULO.
 CriteriosPoPs ler_criterios(int quantidade)
 {
     CriteriosPoPs criterios;
     criterios.buscar_id = 0;
     criterios.idPoPs = -1;
-    // ponteiros vazios deixam de fora os campos que nao aparecerem na entrada
     criterios.nomePoPs = NULL;
     criterios.nomePais = NULL;
     criterios.siglaPais = NULL;
@@ -80,7 +75,7 @@ CriteriosPoPs ler_criterios(int quantidade)
         }
         else if (strcmp(campo, "nomePoPs") == 0)
         {
-            // se o campo apareceu novamente, substitui o texto guardado antes
+            // Quando o campo se repete, vale a última ocorrência.
             free(criterios.nomePoPs);
             criterios.nomePoPs = valor;
         }
@@ -100,11 +95,8 @@ CriteriosPoPs ler_criterios(int quantidade)
     return criterios;
 }
 
-// confere os campos informados e devolve 1 se todos coincidirem com o pop.
-// ponteiro nulo indica campo nao pedido. texto vazio indica busca por valor nulo.
 int verificar_criterios(CriteriosPoPs *criterios, RegistroPoP *registro)
 {
-    // uma unica diferenca ja elimina o registro, pois os criterios sao combinados com e
     if (criterios->buscar_id && criterios->idPoPs != registro->idPoPs)
         return 0;
     if (criterios->nomePoPs != NULL && strcmp(criterios->nomePoPs, registro->nomePoPs) != 0)
@@ -113,7 +105,7 @@ int verificar_criterios(CriteriosPoPs *criterios, RegistroPoP *registro)
         return 0;
     if (criterios->siglaPais != NULL)
     {
-        // no disco, a sigla nula e lixo. para comparar com a entrada, usa texto vazio
+        // A sigla nula vem do arquivo como "$$" e da entrada como texto vazio.
         char *sigla = registro->siglaPais[0] == '$' ? "" : registro->siglaPais;
         if (strcmp(criterios->siglaPais, sigla) != 0)
             return 0;
@@ -121,9 +113,8 @@ int verificar_criterios(CriteriosPoPs *criterios, RegistroPoP *registro)
     return 1;
 }
 
-// localiza o id no indice, vai ate seu offset e confere os outros criterios.
-// devolve a posicao no vetor, ou -1 quando nao encontra. na leitura, o cursor passa pelo registro.
-// quando encontra, o chamador usa liberar_registro para descartar os nomes devolvidos.
+// Uma chave no índice aponta para um único candidato. A leitura do cadastro
+// confirma se o registro está ativo e se atende aos demais critérios.
 int buscar_registro_indexado(FILE *arquivo, IndicePoPs *indice, int quantidade,
                             CriteriosPoPs *criterios, RegistroPoP *registro)
 {
@@ -131,19 +122,17 @@ int buscar_registro_indexado(FILE *arquivo, IndicePoPs *indice, int quantidade,
     if (posicao == -1)
         return -1;
 
-    // usa o offset da entrada encontrada para acessar o registro sem varrer os dados
     fseek(arquivo, indice[posicao].byteoffset, SEEK_SET);
     if (!ler_registro(arquivo, registro))
         return -1;
     if (registro->removido == '0' && verificar_criterios(criterios, registro))
         return posicao;
 
-    // se os outros criterios falharem, o chamador nao recebera os nomes deste registro
+    // Só transferimos os nomes ao chamador quando a seleção tem sucesso.
     liberar_registro(registro);
     return -1;
 }
 
-// descarta os textos que foram lidos para a consulta dos pops.
 void liberar_criterios(CriteriosPoPs *criterios)
 {
     free(criterios->nomePoPs);

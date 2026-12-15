@@ -3,22 +3,24 @@
 #include "indice.h"
 #include "arquivos.h"
 
-// le um par por pop ativo e reserva espaco para as insercoes do lote.
-// em sucesso, deixa o cursor no fim e o chamador libera o vetor, mesmo vazio.
-// devolve null em falha de leitura, quantidade invalida ou falta de memoria.
+/**
+ * Lê uma entrada por PoP ativo e já reserva espaço para as inserções do lote.
+ * O número de pares vem do arquivo de dados. Um índice mais curto ou mais
+ * longo que o esperado, ou uma falha de alocação, faz a função retornar NULL.
+ */
 static IndicePoPs *carregar_indice_com_reserva(FILE *arquivo, int quantidade, int insercoes)
 {
     if (quantidade < 0 || insercoes < 0 || insercoes > INT_MAX - quantidade ||
         fseek(arquivo, TAM_CABECALHO_INDICE, SEEK_SET) != 0)
         return NULL;
 
-    // um indice so com o status tambem precisa de um ponteiro valido.
+    // Um índice vazio ainda precisa de um ponteiro válido para indicar sucesso.
     int capacidade = quantidade + insercoes;
     IndicePoPs *indice = calloc(capacidade > 0 ? capacidade : 1, sizeof(*indice));
     if (indice == NULL)
         return NULL;
 
-    // a estrutura em memoria pode ter preenchimento entre a chave e o offset.
+    // Em disco, o ID e o endereço ocupam 12 bytes sem preenchimento entre eles.
     for (int i = 0; i < quantidade; i++)
     {
         if (fread(&indice[i].idPoPs, sizeof(int), 1, arquivo) != 1 ||
@@ -29,7 +31,6 @@ static IndicePoPs *carregar_indice_com_reserva(FILE *arquivo, int quantidade, in
         }
     }
 
-    // apos o ultimo par esperado, qualquer byte indica sobra no indice.
     if (fgetc(arquivo) != EOF || ferror(arquivo))
     {
         free(indice);
@@ -38,16 +39,11 @@ static IndicePoPs *carregar_indice_com_reserva(FILE *arquivo, int quantidade, in
     return indice;
 }
 
-// carrega o indice para consulta, sem reservar novas entradas. o chamador
-// informa o total de pops ativos e libera o vetor. devolve null em falha.
 IndicePoPs *carregar_indice(FILE *arquivo, int *quantidade)
 {
     return carregar_indice_com_reserva(arquivo, *quantidade, 0);
 }
 
-// abre os dois nomes preenchidos pelo chamador e reserva as entradas do lote.
-// devolve 0 em falha. em sucesso, devolve 1 com o cursor dos dados apos o status
-// e o indice em memoria. finalizar_alteracao_pops fecha os dados e libera o vetor.
 int iniciar_alteracao_pops(ArquivoIndexado *arquivo, int insercoes)
 {
     arquivo->dados = abrir_arquivo(arquivo->nome_dados, "rb+");
@@ -64,8 +60,8 @@ int iniciar_alteracao_pops(ArquivoIndexado *arquivo, int insercoes)
     arquivo->indice = NULL;
     if (!ferror(arquivo->dados) && !feof(arquivo->dados))
     {
-        // o cabecalho ja contabiliza apenas ativos. a reserva da opcao 13
-        // aumenta a capacidade do vetor sem mudar a quantidade de pares lidos.
+        // A reserva da opção 13 aumenta a capacidade do vetor, sem alterar o
+        // número de entradas que devem ser lidas.
         arquivo->quantidade = arquivo->cabecalho.nroPoPs;
         arquivo->indice = carregar_indice_com_reserva(indice, arquivo->quantidade, insercoes);
     }
@@ -78,20 +74,20 @@ int iniciar_alteracao_pops(ArquivoIndexado *arquivo, int insercoes)
         return 0;
     }
 
-    // so marca os arquivos depois de obter toda a memoria necessaria ao indice.
+    // A verificação do tamanho do índice termina antes da primeira alteração.
     alterar_status(arquivo->dados, '0');
     alterar_status(indice, '0');
     fclose(indice);
     return 1;
 }
 
-// salva tambem as alteracoes validas anteriores a uma chave rejeitada.
-// fecha os dados e libera o indice antes de exibir os binarios ou a falha.
+// Uma chave rejeitada interrompe o lote. As operações anteriores já alteraram
+// os dados e precisam aparecer também no índice salvo.
 void finalizar_alteracao_pops(ArquivoIndexado *arquivo, int erro)
 {
     if (salvar_indice(arquivo->nome_indice, arquivo->indice, arquivo->quantidade))
     {
-        // o cabecalho completo so fica consistente depois de salvar o indice.
+        // Só marcamos os dados como consistentes depois de salvar o índice.
         arquivo->cabecalho.status = '1';
         escrever_cabecalho(arquivo->dados, &arquivo->cabecalho);
     }
@@ -113,8 +109,6 @@ void finalizar_alteracao_pops(ArquivoIndexado *arquivo, int erro)
     }
 }
 
-// procura o id por busca binaria no vetor ja ordenado.
-// o resultado e a posicao encontrada, ou -1 se a chave nao estiver no indice.
 int buscar_no_indice(IndicePoPs *indice, int quantidade, int id)
 {
     int inicio = 0;
@@ -122,7 +116,6 @@ int buscar_no_indice(IndicePoPs *indice, int quantidade, int id)
 
     while (inicio <= fim)
     {
-        // a ordem crescente permite descartar metade do intervalo a cada comparacao
         int meio = inicio + (fim - inicio) / 2;
         if (indice[meio].idPoPs == id)
             return meio;
@@ -134,33 +127,28 @@ int buscar_no_indice(IndicePoPs *indice, int quantidade, int id)
     return -1;
 }
 
-// compara os ids em ordem crescente para o qsort.
+// A comparação evita a subtração direta de IDs, que pode exceder o intervalo de int.
 int comparar_indices(const void *primeiro, const void *segundo)
 {
     const IndicePoPs *indice_a = primeiro;
     const IndicePoPs *indice_b = segundo;
-    // chave menor resulta em valor negativo, chaves iguais em zero e maior em positivo
     return (indice_a->idPoPs > indice_b->idPoPs) - (indice_a->idPoPs < indice_b->idPoPs);
 }
 
-// fecha o espaco da entrada retirada, deslocando as seguintes para a esquerda.
-// a quantidade diminui, mas a ordem do vetor continua a mesma.
 void retirar_do_indice(IndicePoPs *indice, int *quantidade, int posicao)
 {
     if (posicao == -1)
         return;
 
-    // a ultima posicao deixa de contar, sem precisar realocar o vetor
+    // O vetor conserva a capacidade inicial, inclusive para uma reinserção na opção 14.
     for (int i = posicao; i < *quantidade - 1; i++)
         indice[i] = indice[i + 1];
     (*quantidade)--;
 }
 
-// recria o arquivo com as entradas que ficaram no vetor e o fecha ao terminar.
-// devolve 1 se gravou e fechou com sucesso, ou 0 em falha de abertura ou escrita.
 int salvar_indice(char *nome, IndicePoPs *indice, int quantidade)
 {
-    // wb elimina a versao anterior, incluindo entradas que foram removidas do vetor
+    // A recriação descarta as entradas que saíram do fim do vetor após remoções.
     FILE *arquivo = fopen(nome, "wb");
     if (arquivo == NULL)
         return 0;
@@ -173,7 +161,7 @@ int salvar_indice(char *nome, IndicePoPs *indice, int quantidade)
         fwrite(&indice[i].byteoffset, sizeof(int64_t), 1, arquivo);
     }
 
-    // so marca consistente depois de enviar as entradas ao arquivo
+    // O status muda para 1 depois que todos os pares saem do buffer de escrita.
     int sucesso = !ferror(arquivo) && fflush(arquivo) == 0;
     if (sucesso)
     {
@@ -185,12 +173,10 @@ int salvar_indice(char *nome, IndicePoPs *indice, int quantidade)
     return sucesso;
 }
 
-// inclui a chave no vetor mantendo a ordem crescente, sem acessar arquivos.
-// o vetor ja deve ter espaco reservado. a quantidade aumenta depois da inclusao.
 void inserir_no_indice(IndicePoPs *indice, int *quantidade, int id, int64_t posicao)
 {
     int i = *quantidade;
-    // desloca as chaves maiores para abrir a posicao da nova entrada
+    // Abre uma posição sem perder a ordem usada pela busca binária.
     while (i > 0 && indice[i - 1].idPoPs > id)
     {
         indice[i] = indice[i - 1];

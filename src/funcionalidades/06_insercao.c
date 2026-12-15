@@ -4,8 +4,10 @@
 #include "leitura.h"
 #include "escrita.h"
 
-// func 6
-// le as novas conexoes do terminal e usa os espacos livres antes de aumentar o arquivo.
+/**
+ * Opção 6. Insere as conexões na ordem de entrada. Enquanto houver RRNs
+ * na pilha de removidos, o arquivo pode receber registros sem crescer.
+ */
 void insercao(void)
 {
     char nome[100];

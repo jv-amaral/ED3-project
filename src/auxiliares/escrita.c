@@ -2,9 +2,13 @@
 #include <stdlib.h>
 #include "escrita.h"
 
-// auxiliares trab. 1
+/**
+ * @file
+ * As operações de inserção e remoção atualizam o cabeçalho em memória.
+ * Cada funcionalidade grava o cabeçalho ao concluir o lote. No caso dos
+ * PoPs, a mesma operação também precisa atualizar o índice.
+ */
 
-// grava os seis campos da conexao na posicao atual, avancando 18 bytes.
 void escrever_conexao(FILE *arquivo, RegistroConexao *registro)
 {
     fwrite(&registro->removido, sizeof(char), 1, arquivo);
@@ -15,11 +19,9 @@ void escrever_conexao(FILE *arquivo, RegistroConexao *registro)
     fwrite(&registro->unidade_medida, sizeof(char), 1, arquivo);
 }
 
-// mostra os campos da conexao, usando nulo e aspas na unidade quando necessario.
 void imprimir_conexao(RegistroConexao *registro)
 {
     printf("%d %d ", registro->idPoPs, registro->idPoPsConectado);
-    // os valores usados para representar nulos no disco nao aparecem como dados na saida
     if (registro->velocidade == -1)
         printf("NULO ");
     else
@@ -31,21 +33,20 @@ void imprimir_conexao(RegistroConexao *registro)
         printf("\"%c\"\n", registro->unidade_medida);
 }
 
-// troca os dados por lixo e liga o rrn ao topo da pilha de removidos.
-// atualiza o cabecalho em memoria e termina depois da conexao removida.
+// A pilha usa os próprios registros removidos. Cada posição livre guarda o
+// RRN da próxima, e o cabeçalho guarda apenas o topo.
 void remover_conexao(FILE *arquivo, CabecalhoConexoes *cabecalho,
                      RegistroConexao *registro, int rrn)
 {
-    // salva a posicao seguinte ao registro para retomar a varredura depois da escrita
+    // A varredura que pediu a remoção continua no próximo RRN.
     long cursor = TAM_CABECALHO_CONEXOES + ((long)rrn + 1) * TAM_REGISTRO_CONEXAO;
     registro->removido = '1';
-    // o novo topo aponta para quem estava no topo antes da remocao
     registro->encadeamento = cabecalho->topo_pilha;
 
     fseek(arquivo, TAM_CABECALHO_CONEXOES + (long)rrn * TAM_REGISTRO_CONEXAO, SEEK_SET);
     fwrite(&registro->removido, sizeof(char), 1, arquivo);
     fwrite(&registro->encadeamento, sizeof(int), 1, arquivo);
-    // apenas os dados viram lixo. a marca e o encadeamento precisam continuar validos
+    // A marca e o encadeamento precisam sobreviver ao preenchimento.
     for (int i = TAM_CONTROLE_CONEXAO; i < TAM_REGISTRO_CONEXAO; i++)
         fputc('$', arquivo);
 
@@ -54,14 +55,11 @@ void remover_conexao(FILE *arquivo, CabecalhoConexoes *cabecalho,
     fseek(arquivo, cursor, SEEK_SET);
 }
 
-// usa o rrn do topo da pilha, ou o proximo rrn se nao houver espaco livre.
-// ajusta os contadores e deixa o cursor depois da conexao gravada.
 void inserir_conexao(FILE *arquivo, CabecalhoConexoes *cabecalho, RegistroConexao *registro)
 {
     int rrn;
     if (cabecalho->topo_pilha == -1)
     {
-        // sem removidos, ocupa a primeira posicao disponivel no final
         rrn = cabecalho->proxRRN;
         cabecalho->proxRRN++;
     }
@@ -69,20 +67,19 @@ void inserir_conexao(FILE *arquivo, CabecalhoConexoes *cabecalho, RegistroConexa
     {
         rrn = cabecalho->topo_pilha;
         fseek(arquivo, TAM_CABECALHO_CONEXOES + (long)rrn * TAM_REGISTRO_CONEXAO + 1, SEEK_SET);
-        // retira o topo atual e guarda o proximo rrn livre como novo topo
+        // Lê o próximo elo antes que a nova conexão sobrescreva o topo.
         fread(&cabecalho->topo_pilha, sizeof(int), 1, arquivo);
         cabecalho->nroRegRem--;
         cabecalho->nroPares++;
     }
 
-    // a nova conexao fica ativa e deixa de participar do encadeamento de removidos
+    // Um registro ativo fica fora da pilha.
     registro->removido = '0';
     registro->encadeamento = -1;
     fseek(arquivo, TAM_CABECALHO_CONEXOES + (long)rrn * TAM_REGISTRO_CONEXAO, SEEK_SET);
     escrever_conexao(arquivo, registro);
 }
 
-// copia os valores informados para a conexao. o marcador -2 deixa o campo como esta.
 void aplicar_atualizacoes_conexao(RegistroConexao *registro, CriteriosConexoes *valores)
 {
     if (valores->idPoPs != -2)
@@ -95,10 +92,7 @@ void aplicar_atualizacoes_conexao(RegistroConexao *registro, CriteriosConexoes *
         registro->unidade_medida = valores->unidadeMedida;
 }
 
-// auxiliares trab. 2
-
-// escreve o pop na posicao atual, sem gravar os terminadores de string.
-// se o espaco reservado for maior, preenche o final com lixo e avanca ate o proximo registro.
+// Os nomes terminam em '|' no arquivo. Mesmo um nome nulo tem delimitador.
 void escrever_registro(FILE *arquivo, const RegistroPoP *registro)
 {
     char delimitador = '|';
@@ -110,38 +104,34 @@ void escrever_registro(FILE *arquivo, const RegistroPoP *registro)
     fwrite(&registro->encadeamentoLista, sizeof(int64_t), 1, arquivo);
     fwrite(&registro->idPoPs, sizeof(int), 1, arquivo);
     fwrite(registro->siglaPais, sizeof(char), 2, arquivo);
-    // cada nome e seguido pela barra. nenhum terminador de string vai para o arquivo
     fwrite(registro->nomePoPs, sizeof(char), tamanho_nome, arquivo);
     fwrite(&delimitador, sizeof(char), 1, arquivo);
     fwrite(registro->nomePais, sizeof(char), tamanho_pais, arquivo);
     fwrite(&delimitador, sizeof(char), 1, arquivo);
 
-    // a capacidade do espaco pode ser maior que o conteudo, por isso completa a sobra
+    // Preserva a capacidade do bloco para manter os endereços dos PoPs seguintes.
     int utilizado = TAM_MINIMO_REGISTRO + tamanho_nome + tamanho_pais;
     for (int i = utilizado; i < registro->tamanhoRegistro; i++)
         fputc('$', arquivo);
 
 }
 
-// imprime id, nome do pop, pais e sigla em uma linha, tratando os campos nulos.
 void imprimir_registro(RegistroPoP *registro)
 {
-    // a marca, o tamanho e o encadeamento sao controles e nao aparecem na listagem
     printf("%d ", registro->idPoPs);
     printf("%s ", registro->nomePoPs[0] == '\0' ? "NULO" : registro->nomePoPs);
     printf("%s ", registro->nomePais[0] == '\0' ? "NULO" : registro->nomePais);
     printf("%s\n", registro->siglaPais[0] == '$' ? "NULO" : registro->siglaPais);
 }
 
-// coloca o espaco removido no topo da lista e apaga seus dados.
-// mantem o tamanho e termina depois do bloco removido para continuar a varredura.
+// A remoção preserva o tamanho e encadeia o bloco no início da lista livre.
+// Assim, a ordem da lista acompanha a das remoções, da mais recente à mais antiga.
 void remover_registro(FILE *arquivo, CabecalhoPoPs *cabecalho,
                       RegistroPoP *registro, int64_t posicao)
 {
     int64_t cursor = posicao + registro->tamanhoRegistro;
     int64_t proximo = cabecalho->topoLista;
 
-    // o novo removido aponta para o antigo topo, sem ordenar por tamanho
     char removido = '1';
     fseek(arquivo, posicao, SEEK_SET);
     fwrite(&removido, sizeof(char), 1, arquivo);
@@ -156,8 +146,8 @@ void remover_registro(FILE *arquivo, CabecalhoPoPs *cabecalho,
     fseek(arquivo, cursor, SEEK_SET);
 }
 
-// procura o maior espaco livre, grava o pop e devolve o offset usado.
-// ajusta o cabecalho em memoria e termina depois do registro gravado.
+// O Worst Fit percorre a lista inteira. Guardar o elo anterior e o seguinte
+// permite retirar o maior bloco sem percorrer a lista outra vez.
 int64_t inserir_pop(FILE *arquivo, CabecalhoPoPs *cabecalho, RegistroPoP *registro)
 {
     int64_t posicao = -1;
@@ -167,7 +157,7 @@ int64_t inserir_pop(FILE *arquivo, CabecalhoPoPs *cabecalho, RegistroPoP *regist
     int64_t proximo_maior = -1;
     int tamanho_maior = 0;
 
-    // percorre todos os elos. em empate, conserva o primeiro maior encontrado
+    // Em um empate, a comparação estrita preserva o bloco removido mais recentemente.
     while (atual != -1)
     {
         int tamanho;
@@ -188,7 +178,7 @@ int64_t inserir_pop(FILE *arquivo, CabecalhoPoPs *cabecalho, RegistroPoP *regist
 
     if (posicao != -1 && tamanho_maior >= registro->tamanhoRegistro)
     {
-        // desencaixa somente o escolhido, preservando a ordem dos outros blocos
+        // Se o bloco é o primeiro, o elo que muda está no cabeçalho.
         if (anterior_maior == -1)
             cabecalho->topoLista = proximo_maior;
         else
@@ -197,7 +187,7 @@ int64_t inserir_pop(FILE *arquivo, CabecalhoPoPs *cabecalho, RegistroPoP *regist
             fwrite(&proximo_maior, sizeof(int64_t), 1, arquivo);
         }
         cabecalho->nroRegRem--;
-        // conserva a capacidade. o escritor preenche a sobra com lixo
+        // O espaço excedente continua fazendo parte do bloco ocupado.
         registro->tamanhoRegistro = tamanho_maior;
     }
     else
@@ -211,52 +201,48 @@ int64_t inserir_pop(FILE *arquivo, CabecalhoPoPs *cabecalho, RegistroPoP *regist
     cabecalho->nroPoPs++;
     return posicao;
 }
-// substitui em memoria apenas os campos informados nos novos valores.
-// os nomes recebem copias alocadas, liberadas com liberar_registro. nao acessa o arquivo.
+
+// Os novos nomes são cópias. Assim, o registro e os critérios podem ser
+// liberados de forma independente depois da atualização.
 void modifica_registro(RegistroPoP *reg, CriteriosPoPs *NovosValores)
 {
-    // o indicador de busca tambem informa se um novo identificador foi fornecido
     if (NovosValores->buscar_id)
     {
         reg->idPoPs = NovosValores->idPoPs;
     }
 
-    // um ponteiro nulo indica que o nome nao foi pedido na atualizacao
     if (NovosValores->nomePoPs != NULL)
     {
-        free(reg->nomePoPs); // libera o nome que veio da leitura do registro
-        if (strcmp(NovosValores->nomePoPs, "") == 0) // texto vazio representa o valor nulo
+        free(reg->nomePoPs);
+        if (strcmp(NovosValores->nomePoPs, "") == 0)
         {
-            // mesmo um nome vazio precisa de espaco para o terminador na memoria
+            // Uma string vazia ainda precisa de um byte para o terminador.
             reg->nomePoPs = malloc(1);
             reg->nomePoPs[0] = '\0';
         }
         else
         {
-            // copia o texto para que o registro nao dependa da memoria dos criterios
             reg->nomePoPs = malloc(strlen(NovosValores->nomePoPs) + 1);
             strcpy(reg->nomePoPs, NovosValores->nomePoPs);
         }
     }
 
-    // mantem o pais anterior se o campo nao foi informado
     if (NovosValores->nomePais != NULL)
     {
-        free(reg->nomePais); // descarta o pais anterior antes de guardar o novo
-        if (strcmp(NovosValores->nomePais, "") == 0) // pais nulo fica como string vazia
+        free(reg->nomePais);
+        if (strcmp(NovosValores->nomePais, "") == 0)
         {
             reg->nomePais = malloc(1);
             reg->nomePais[0] = '\0';
         }
         else
         {
-            // reserva os caracteres do novo pais mais o terminador de string
             reg->nomePais = malloc(strlen(NovosValores->nomePais) + 1);
             strcpy(reg->nomePais, NovosValores->nomePais);
         }
     }
 
-    // a sigla ocupa um vetor fixo e o nulo e representado por lixo
+    // A sigla é um campo fixo. Dois caracteres de preenchimento indicam NULO.
     if (NovosValores->siglaPais != NULL)
     {
         if (strcmp(NovosValores->siglaPais, "") == 0)
@@ -267,7 +253,6 @@ void modifica_registro(RegistroPoP *reg, CriteriosPoPs *NovosValores)
         }
         else
         {
-            // o terminador fica na memoria. a gravacao usa apenas os dois bytes da sigla
             strcpy(reg->siglaPais, NovosValores->siglaPais);
         }
     }

@@ -4,9 +4,11 @@
 #include "arquivos.h"
 #include "leitura.h"
 
-// func 16
-// junta os arquivos ordenados pelo id do pop, libera os nomes lidos
-// e fecha os dois arquivos ao terminar.
+/**
+ * Opção 16. Faz a junção de dois arquivos ordenados por idPoPs (merge join).
+ * Emite uma linha por PoP com todas as conexões em que ele é o primeiro ponto
+ * do par. A junção preserva o sentido e a unidade de cada registro.
+ */
 void juncao_arquivos(void)
 {
     char nome_pops[100], campo_pops[32];
@@ -45,10 +47,9 @@ void juncao_arquivos(void)
     int tem_con = ler_conexao(arq_con, &con);
     int encontrados = 0;
 
-    // percorre os dois arquivos ordenados em paralelo (merge join)
+    // Como os arquivos estão ordenados, só o lado com o menor ID precisa avançar.
     while (tem_pop && tem_con)
     {
-        // ignora eventuais registros removidos antes de comparar os ids
         if (pop.removido == '1')
         {
             tem_pop = ler_registro(arq_pops, &pop);
@@ -62,18 +63,16 @@ void juncao_arquivos(void)
 
         if (pop.idPoPs < con.idPoPs)
         {
-            // avanca no arquivo de pops quando nao ha conexao correspondente
             liberar_registro(&pop);
             tem_pop = ler_registro(arq_pops, &pop);
         }
         else if (pop.idPoPs > con.idPoPs)
         {
-            // avanca nas conexoes quando nao ha pop correspondente
             tem_con = ler_conexao(arq_con, &con);
         }
         else
         {
-            // imprime o pop uma vez seguido de todas as conexoes com o mesmo idpops
+            // Mantém o PoP atual até consumir todo o grupo de conexões com o mesmo ID.
             printf("%d %s %s %s", pop.idPoPs,
                    pop.nomePoPs[0] == '\0' ? "NULO" : pop.nomePoPs,
                    pop.nomePais[0] == '\0' ? "NULO" : pop.nomePais,

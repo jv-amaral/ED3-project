@@ -4,8 +4,10 @@
 #include "leitura.h"
 #include "escrita.h"
 
-// func 4
-// calcula a posicao pelo rrn e mostra a conexao, se ela estiver ativa.
+/**
+ * Opção 4. Lê uma conexão pelo RRN, contando as posições a partir de zero.
+ * Uma posição removida continua ocupando espaço, mas não produz uma conexão.
+ */
 void busca_RRN(void)
 {
     char nome[100];
@@ -17,12 +19,11 @@ void busca_RRN(void)
 
     CabecalhoConexoes cabecalho = ler_cabecalho_conexoes(arquivo);
     RegistroConexao registro;
-    // o proximo rrn ainda nao possui registro, portanto ele ja fica fora da consulta
+    // proxRRN aponta para a primeira posição depois do último registro.
     if (rrn < 0 || rrn >= cabecalho.proxRRN)
         printf("Registro inexistente.\n");
     else
     {
-        // a posicao soma o cabecalho com a quantidade de registros que vem antes
         fseek(arquivo, TAM_CABECALHO_CONEXOES + (long)rrn * TAM_REGISTRO_CONEXAO, SEEK_SET);
         if (ler_conexao(arquivo, &registro) && registro.removido == '0')
             imprimir_conexao(&registro);

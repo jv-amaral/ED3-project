@@ -4,9 +4,11 @@
 #include "entrada_grafo.h"
 #include "grafo.h"
 
-// func 19
-// carrega o grafo uma vez, imprime os fluxos na ordem das consultas
-// e libera o grafo ao terminar, inclusive se uma consulta falhar.
+/**
+ * Opção 19. Calcula o fluxo máximo em Mbps para cada par de PoPs.
+ * As consultas usam o mesmo grafo, mas cada uma começa com a capacidade
+ * original de todas as ligações de velocidade conhecida.
+ */
 void fluxo_maximo(void)
 {
     int n;

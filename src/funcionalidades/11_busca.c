@@ -7,9 +7,10 @@
 #include "busca.h"
 #include "indice.h"
 
-// func 11
-// executa as consultas, usando o indice para idpops e varredura nos demais casos.
-// exige todos os criterios e libera os dados de cada consulta antes da seguinte.
+/**
+ * Opção 11. Procura o PoP no índice quando a consulta contém idPoPs.
+ * Sem essa chave, examina todos os registros ativos do cadastro.
+ */
 void busca(void)
 {
     char arquivo_binario[50];
@@ -31,8 +32,7 @@ void busca(void)
         fclose(binario);
         return;
     }
-    // cada pop ativo tem uma entrada no indice. o cabecalho dos dados
-    // fornece a quantidade sem precisar percorrer o indice para conta-la.
+    // O índice só guarda o status e os pares. A quantidade vem do cadastro.
     CabecalhoPoPs cabecalho = ler_cabecalho(binario);
     int total_indices = 0;
     IndicePoPs *vetor_indices = NULL;
@@ -61,7 +61,7 @@ void busca(void)
 
         if (C.buscar_id)
         {
-            // o auxiliar confere tambem os criterios alem do identificador
+            // Mesmo uma chave única pode falhar nos demais critérios da consulta.
             int posicao_indice = buscar_registro_indexado(binario, vetor_indices, total_indices, &C, &reg);
             if (posicao_indice != -1)
             {
@@ -92,7 +92,6 @@ void busca(void)
             printf("Registro inexistente.\n");
 
         liberar_criterios(&C);
-        // o corretor espera uma linha em branco depois de cada consulta
         printf("\n");
     }
 

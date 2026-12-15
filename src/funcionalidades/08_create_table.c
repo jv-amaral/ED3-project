@@ -6,9 +6,10 @@
 #include "leitura.h"
 #include "escrita.h"
 
-// func 8
-// cria o binario de pops a partir do csv e exibe a soma dos bytes ao terminar.
-// reconhece as colunas pelo titulo, ignorando a numeracao inicial.
+/**
+ * Opção 8. Importa os PoPs em registros de tamanho variável. Os títulos
+ * identificam as quatro colunas de dados, mesmo se o CSV tiver numeração extra.
+ */
 void create_table(void)
 {
     char nome_arq_entrada[100];
@@ -24,32 +25,28 @@ void create_table(void)
         return;
     }
 
-    // a linha cresce conforme necessario, sem truncar nomes de tamanho variavel.
     char *linha_csv = NULL;
     size_t capacidade = 0;
-    char *campos[5]; // quatro campos de dados e uma possivel coluna de numeracao.
+    char *campos[5];
 
     const char *nomes_campos[] = {"idPoPs", "nomePoPs", "nomePais", "siglaPais"};
-    // cada posicao guarda em qual coluna do csv esta um dos quatro campos
+    // colunas[i] guarda a posição de nomes_campos[i] no CSV.
     int colunas[4] = {-1, -1, -1, -1};
     int qtd_colunas = 0;
-    // essa primeira leitura pega os titulos, que nao serao gravados como registro
     int sucesso = ler_linha_csv(arq_csv, &linha_csv, &capacidade) == 1;
 
-    // descobre a ordem pelo cabecalho, inclusive quando ha uma coluna inicial extra.
     if (sucesso)
     {
         qtd_colunas = separar_campos_csv(linha_csv, campos, 5);
         for (int i = 0; i < qtd_colunas; i++)
         {
-            // compara o titulo da coluna com os nomes dos campos que precisamos guardar
             for (int j = 0; j < 4; j++)
             {
                 if (strcmp(campos[i], nomes_campos[j]) == 0)
                     colunas[j] = i;
             }
         }
-        // a coluna extra de numeracao e ignorada, mas os quatro campos devem existir
+        // Verifica todos os títulos antes de abrir a saída para escrita.
         for (int i = 0; i < 4; i++)
         {
             if (colunas[i] == -1)
@@ -59,14 +56,12 @@ void create_table(void)
 
     if (!sucesso)
     {
-        // sem as colunas necessarias, nao e possivel montar os registros do arquivo
         free(linha_csv);
         fclose(arq_csv);
         printf("Falha no processamento do arquivo.\n");
         return;
     }
 
-    // o modo wb cria a saida ou substitui seu conteudo, caso ela ja exista
     FILE *arq_binario = fopen(nome_arq_saida, "wb");
     if (arq_binario == NULL)
     {
@@ -84,7 +79,7 @@ void create_table(void)
     cabecalho.nroRegRem = 0;
     cabecalho.nroPoPs = 0;
 
-    // reserva os 25 bytes iniciais. os dados serao escritos depois desse cabecalho
+    // Reserva o cabeçalho. O primeiro registro começa logo depois dele.
     escrever_cabecalho(arq_binario, &cabecalho);
 
     cabecalho.proxByteOffset = TAM_CABECALHO;
@@ -92,7 +87,6 @@ void create_table(void)
     int leitura = 0;
     while (sucesso && (leitura = ler_linha_csv(arq_csv, &linha_csv, &capacidade)) == 1)
     {
-        // separar os campos preserva os vazios, que representam valores nulos
         if (separar_campos_csv(linha_csv, campos, 5) != qtd_colunas)
         {
             sucesso = 0;
@@ -104,34 +98,28 @@ void create_table(void)
 
         registro.idPoPs = atoi(campos[colunas[0]]);
 
-        // os nomes apontam para a linha e sao gravados antes da proxima leitura.
+        // Os nomes apontam para a própria linha e só valem até a próxima leitura.
         registro.nomePoPs = campos[colunas[1]];
         registro.nomePais = campos[colunas[2]];
         char *sigla = campos[colunas[3]];
-        // a sigla nula ocupa dois bytes de lixo. o terminador nao vai para o disco
+        // A sigla ocupa dois bytes em disco, inclusive quando vale "$$".
         memcpy(registro.siglaPais, sigla[0] == '\0' ? "$$" : sigla, 2);
-        registro.siglaPais[2] = '\0'; // terminador somente em memoria.
+        registro.siglaPais[2] = '\0';
 
-        // soma os 19 bytes fixos, os dois delimitadores e o comprimento dos nomes
-        // os terminadores de string usados em memoria nao entram nesse tamanho
+        // O tamanho mínimo já inclui os dois delimitadores dos nomes.
         registro.tamanhoRegistro = TAM_MINIMO_REGISTRO + strlen(registro.nomePoPs) + strlen(registro.nomePais);
 
-        // grava agora porque os nomes apontam para a linha que sera lida novamente
         escrever_registro(arq_binario, &registro);
 
-        // os tamanhos variam, entao o proximo offset cresce pelo tamanho gravado
         cabecalho.proxByteOffset += registro.tamanhoRegistro;
         cabecalho.nroPoPs++;
     }
 
-    // o leitor usa -1 quando nao consegue aumentar o buffer da linha
     if (leitura == -1)
         sucesso = 0;
     fclose(arq_csv);
-    // basta liberar a linha porque os campos e nomes apontavam para dentro dela
     free(linha_csv);
 
-    // grava os contadores finais junto com o status consistente
     if (sucesso)
     {
         cabecalho.status = '1';

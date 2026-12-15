@@ -4,8 +4,11 @@
 #include "entrada_grafo.h"
 #include "leitura.h"
 
-// le o nome e o campo de juncao. devolve o binario no inicio ou null em falha.
-// quem chama fecha o arquivo e decide a mensagem da funcionalidade.
+/**
+ * Consome um par de nome de arquivo e campo de junção. Só idPoPs é aceito.
+ * Devolve o arquivo aberto ou NULL. A opção que iniciou a consulta cuida da
+ * mensagem de falha.
+ */
 static FILE *ler_arquivo_de_juncao(void)
 {
     char *nome = ler_valor();
@@ -17,8 +20,8 @@ static FILE *ler_arquivo_de_juncao(void)
     return arquivo;
 }
 
-// le os pares arquivo/campo e, nas opcoes 19 e 20, a quantidade de consultas.
-// fecha os binarios e devolve o grafo para o chamador liberar ou null em falha.
+// As opções 17 e 18 terminam a entrada após os dois pares de arquivo e campo.
+// Nas opções 19 e 20, o número de consultas vem logo em seguida.
 Grafo *ler_grafo_da_entrada(int *consultas)
 {
     FILE *pops = ler_arquivo_de_juncao();
@@ -36,8 +39,8 @@ Grafo *ler_grafo_da_entrada(int *consultas)
     return grafo;
 }
 
-// consome o numero da consulta e os ids na ordem de entrada. a opcao 20
-// pede tambem a parada. devolve 1 se todos os campos foram lidos ou 0 em falha.
+// O número da consulta faz parte da entrada. A ordem de processamento é a
+// de leitura, independentemente da numeração.
 int ler_consulta_grafo(int *origem, int *destino, int *parada)
 {
     int vez;

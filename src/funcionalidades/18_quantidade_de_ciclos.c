@@ -4,8 +4,10 @@
 #include "entrada_grafo.h"
 #include "grafo.h"
 
-// func 18
-// imprime o total de ciclos ou a falha e libera o grafo da consulta.
+/**
+ * Opção 18. Conta os ciclos simples de todas as componentes da rede.
+ * A contagem depende das ligações, inclusive das que têm velocidade desconhecida.
+ */
 void quantidade_de_ciclos(void)
 {
     Grafo *grafo = ler_grafo_da_entrada(NULL);

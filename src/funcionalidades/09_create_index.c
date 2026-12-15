@@ -4,9 +4,10 @@
 #include "arquivos.h"
 #include "indice.h"
 
-// func 9
-// cria o indice ordenado dos pops ativos, guardando o offset inicial de cada registro.
-// apenas consulta os dados. grava e fecha o indice antes de exibi-lo.
+/**
+ * Opção 9. Gera o índice primário dos PoPs ativos. O vetor é ordenado
+ * por ID e cada entrada aponta para o início do registro no arquivo original.
+ */
 void create_index(void)
 {
     char arquivo_binario[50];
@@ -22,9 +23,9 @@ void create_index(void)
     }
     CabecalhoPoPs cab = ler_cabecalho(binario);
     int64_t byteOffsetAtual = TAM_CABECALHO;
-    // a posicao minima evita malloc de tamanho zero quando nao ha ativos
+    // Um cadastro vazio ainda gera um índice com o byte de status.
     int max_registros = cab.nroPoPs > 0 ? cab.nroPoPs : 1;
-    IndicePoPs *vetor_indices = (IndicePoPs *) malloc(max_registros * sizeof(IndicePoPs)); // vetor para armazenar idpops e o byteoffset
+    IndicePoPs *vetor_indices = (IndicePoPs *) malloc(max_registros * sizeof(IndicePoPs));
     if (vetor_indices == NULL)
     {
         fclose(binario);
@@ -35,7 +36,7 @@ void create_index(void)
     while( fread(&reg.removido, sizeof(char), 1, binario)==1 )
     {
         fread(&reg.tamanhoRegistro,sizeof(int),1,binario);
-        // so precisamos da chave. os demais campos sao pulados pelo tamanho
+        // O tamanho permite pular os nomes sem alocá-los.
         if(reg.removido == '0')
         {
             fread(&reg.encadeamentoLista, sizeof(int64_t),1,binario);
@@ -49,8 +50,8 @@ void create_index(void)
             fseek(binario, reg.tamanhoRegistro - TAM_CONTROLE_INICIAL, SEEK_CUR);
         }
 
+        // Um espaço removido também entra no cálculo do próximo endereço.
         byteOffsetAtual = byteOffsetAtual + reg.tamanhoRegistro;
-
     }
 
     qsort(vetor_indices, i, sizeof(IndicePoPs), comparar_indices);

@@ -5,9 +5,10 @@
 #include "busca.h"
 #include "indice.h"
 
-// func 12
-// remove os pops selecionados e suas chaves, encadeando os espacos livres no topo.
-// salva dados e indice e exibe os dois arquivos depois de fecha-los.
+/**
+ * Opção 12. Retira os PoPs selecionados do índice e encadeia os espaços
+ * liberados no cadastro. Cada busca já enxerga as remoções anteriores.
+ */
 void remover_registros(void)
 {
     ArquivoIndexado arquivo;
@@ -24,19 +25,16 @@ void remover_registros(void)
     {
         int quantidade_campos;
         scanf("%d", &quantidade_campos);
-        // os criterios valem so para esta solicitacao, que pode remover mais de um pop
         CriteriosPoPs criterios = ler_criterios(quantidade_campos);
         RegistroPoP registro;
 
         if (criterios.buscar_id)
         {
-            // com id unico, no maximo um registro pode satisfazer esta solicitacao
             int posicao_indice = buscar_registro_indexado(arquivo.dados, arquivo.indice, arquivo.quantidade, &criterios, &registro);
             if (posicao_indice != -1)
             {
-                // guarda o offset antes de retirar a entrada e deslocar o vetor
+                // A remoção da chave desloca as entradas seguintes no vetor.
                 int64_t posicao = arquivo.indice[posicao_indice].byteoffset;
-                // primeiro libera o espaco nos dados. depois elimina a chave do vetor
                 remover_registro(arquivo.dados, &arquivo.cabecalho, &registro, posicao);
                 retirar_do_indice(arquivo.indice, &arquivo.quantidade, posicao_indice);
                 liberar_registro(&registro);
@@ -44,28 +42,24 @@ void remover_registros(void)
         }
         else
         {
-            // sem id, percorre os registros na ordem fisica e pode remover varios
+            // Sem a chave, a mesma busca pode remover vários PoPs.
             int64_t posicao = TAM_CABECALHO;
             fseek(arquivo.dados, posicao, SEEK_SET);
 
             while (ler_registro(arquivo.dados, &registro))
             {
-                // removidos anteriores ja foram pulados pelo leitor e nao devem entrar na lista outra vez
                 if (registro.removido == '0' && verificar_criterios(&criterios, &registro))
                 {
-                    // o auxiliar preenche com lixo, liga ao topo e atualiza os contadores
                     remover_registro(arquivo.dados, &arquivo.cabecalho, &registro, posicao);
-                    // busca a chave para retirar a entrada correspondente do indice
                     int posicao_indice = buscar_no_indice(arquivo.indice, arquivo.quantidade, registro.idPoPs);
                     retirar_do_indice(arquivo.indice, &arquivo.quantidade, posicao_indice);
                 }
 
                 liberar_registro(&registro);
-                // o tamanho inclui a sobra do bloco, mesmo quando foi reaproveitado
+                // O tamanho inclui qualquer sobra de uma inserção anterior.
                 posicao += registro.tamanhoRegistro;
             }
         }
-        // nenhuma mensagem e necessaria se nada foi removido. segue para a proxima busca
         liberar_criterios(&criterios);
     }
 

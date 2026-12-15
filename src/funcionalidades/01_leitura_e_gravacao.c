@@ -5,9 +5,10 @@
 #include "leitura.h"
 #include "escrita.h"
 
-// func 1
-// cria o binario de conexoes com as linhas do csv.
-// o cabecalho acompanha a quantidade de registros importados.
+/**
+ * Opção 1. Importa as conexões na ordem do CSV. A primeira linha de dados
+ * recebe o RRN 0 e cada linha seguinte ocupa mais uma posição de 18 bytes.
+ */
 void leitura_e_gravacao(void)
 {
     char nome_entrada[100];
@@ -28,16 +29,15 @@ void leitura_e_gravacao(void)
         return;
     }
 
-    // a criacao comeca sem removidos. o primeiro rrn disponivel e zero
+    // O arquivo fica com status 0 até a leitura completa do CSV.
     CabecalhoConexoes cabecalho = {'0', -1, 0, 0, 0};
     escrever_cabecalho_conexoes(arquivo, &cabecalho);
     char *linha = NULL;
     size_t capacidade = 0;
-    // le os titulos antes do laco, pois somente as linhas seguintes viram registros
+    // Aqui a ordem das colunas é fixa. A primeira linha serve apenas de cabeçalho.
     int sucesso = ler_linha_csv(csv, &linha, &capacidade) == 1;
     int leitura = 0;
 
-    // descarta os titulos e importa as linhas de dados, preservando campos vazios
     while (sucesso && (leitura = ler_linha_csv(csv, &linha, &capacidade)) == 1)
     {
         char *campos[4];
@@ -50,13 +50,12 @@ void leitura_e_gravacao(void)
         RegistroConexao registro;
         registro.removido = '0';
         registro.encadeamento = -1;
-        // os dois identificadores sao obrigatorios. velocidade e unidade podem ser nulos
+        // Os dois IDs são obrigatórios. Velocidade e unidade admitem valores nulos.
         registro.idPoPs = atoi(campos[0]);
         registro.idPoPsConectado = atoi(campos[1]);
         registro.velocidade = campos[2][0] == '\0' || campos[2][0] == ' ' ? -1 : atoi(campos[2]);
         registro.unidade_medida = campos[3][0] == '\0' || campos[3][0] == ' ' ? '$' : campos[3][0];
         escrever_conexao(arquivo, &registro);
-        // cada linha importada ocupa mais um registro de tamanho fixo
         cabecalho.proxRRN++;
         cabecalho.nroPares++;
     }
@@ -65,7 +64,6 @@ void leitura_e_gravacao(void)
     fclose(csv);
     if (leitura == -1)
         sucesso = 0;
-    // o cabecalho final ja e escrito com o status consistente
     if (sucesso)
     {
         cabecalho.status = '1';

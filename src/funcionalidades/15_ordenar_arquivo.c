@@ -6,8 +6,11 @@
 #include "arquivos.h"
 #include "ordenacao.h"
 
-// confere os caminhos sem abrir a saida para escrita. devolve 1 se ela ainda
-// nao existir ou apontar para outro arquivo. links para a entrada devolvem 0.
+/**
+ * Permite criar a saída ou sobrescrever outro arquivo. A comparação de
+ * dispositivo e inode protege a entrada mesmo se os caminhos forem links
+ * para o mesmo arquivo. Falhas de acesso também impedem a gravação.
+ */
 static int saida_distinta(const char *entrada, const char *saida)
 {
     struct stat origem, destino;
@@ -18,9 +21,11 @@ static int saida_distinta(const char *entrada, const char *saida)
     return origem.st_dev != destino.st_dev || origem.st_ino != destino.st_ino;
 }
 
-// func 15
-// ordena os registros ativos em outro arquivo. fecha a entrada e libera
-// os campos de ordenacao antes de exibir a soma ou a mensagem de falha.
+/**
+ * Opção 15. Ordena os registros ativos em uma cópia compactada.
+ * O tipo 1 seleciona conexões e o tipo 2 seleciona PoPs. A posição de cada
+ * campo na lista de prioridades define em que ordem comparar as chaves.
+ */
 void ordenar_arquivo(void)
 {
     char nome_entrada[100];
@@ -42,7 +47,6 @@ void ordenar_arquivo(void)
         return;
     }
 
-    // abrir_arquivo ja exibe a mensagem de falha se nao abrir ou se o status nao for 1
     FILE *entrada = abrir_arquivo(nome_entrada, "rb");
     if (entrada == NULL)
     {

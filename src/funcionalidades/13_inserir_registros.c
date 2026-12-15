@@ -4,9 +4,10 @@
 #include "escrita.h"
 #include "indice.h"
 
-// func 13
-// insere os pops recebidos pela entrada, reaproveitando os maiores espacos removidos.
-// atualiza os contadores e o indice. fecha os arquivos antes de exibir os dois binarios.
+/**
+ * Opção 13. Insere PoPs por Worst Fit e registra no índice o endereço
+ * escolhido para cada um. Uma chave inválida interrompe as inserções restantes.
+ */
 void inserir_registros(void)
 {
     ArquivoIndexado arquivo;
@@ -23,7 +24,7 @@ void inserir_registros(void)
     for (int i = 0; i < quantidade_insercoes; i++)
     {
         RegistroPoP registro = ler_pop_terminal();
-        // rejeita chave nula ou repetida, inclusive nas insercoes deste lote
+        // O índice em memória já contém os IDs inseridos neste lote.
         if (registro.idPoPs == -1 ||
             buscar_no_indice(arquivo.indice, arquivo.quantidade, registro.idPoPs) != -1)
         {
@@ -32,7 +33,6 @@ void inserir_registros(void)
             break;
         }
         int64_t posicao = inserir_pop(arquivo.dados, &arquivo.cabecalho, &registro);
-        // a chave precisa apontar para o espaco realmente usado, inclusive quando reaproveitado
         inserir_no_indice(arquivo.indice, &arquivo.quantidade, registro.idPoPs, posicao);
         liberar_registro(&registro);
     }

@@ -3,9 +3,11 @@
 #include "entrada_grafo.h"
 #include "grafo.h"
 
-// func 20
-// calcula os caminhos minimos com parada obrigatoria e libera o grafo
-// ao terminar ou ao interromper as consultas por falha.
+/**
+ * Opção 20. Para cada origem, destino e parada, imprime a menor soma das
+ * velocidades dos dois trechos em Mbps. Se faltar um PoP ou um dos trechos,
+ * o resultado da consulta é -1.
+ */
 void caminho_minimo(void)
 {
     int n;
@@ -27,7 +29,6 @@ void caminho_minimo(void)
             break;
         }
 
-        // comprimento negativo indica ausencia de caminho ou pop inexistente no grafo
         if (comprimento < 0.0)
             printf("Comprimento do caminho entre %d e %d parando em %d: -1\n",
                    origem, destino, parada);

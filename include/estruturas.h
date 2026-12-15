@@ -3,20 +3,33 @@
 
 #include <stdint.h>
 
-// tamanhos em disco, sem o padding das estruturas em memoria
-// o cabecalho dos pops ocupa status(1) + topo(8) + proximo offset(8) + dois contadores(4 + 4)
+/**
+ * @file
+ * Tamanhos em bytes no arquivo. A leitura e a escrita campo a campo evitam
+ * o preenchimento que o compilador pode inserir entre membros da estrutura.
+ * O formato usa int de 4 bytes e int64_t de 8. O status do arquivo é '1'
+ * após a gravação e '0' durante uma alteração. Nos registros, removido vale
+ * '0' para ativos e '1' para espaços livres.
+ */
+
+// PoPs. O cabeçalho reúne status, dois endereços de 8 bytes e dois contadores.
 #define TAM_CABECALHO 25
-// marca(1) e tamanho(4). o encadeamento de oito bytes completa os controles
+// Marca e tamanho ocupam 5 bytes. Com o próximo endereço, os controles somam 13.
 #define TAM_CONTROLE_INICIAL 5
 #define TAM_CONTROLE_REGISTRO 13
-// controles(13) + identificador(4) + sigla(2)
+// Os controles, o ID e a sigla formam a parte fixa do registro.
 #define TAM_FIXO_REGISTRO 19
-// parte fixa(19) + dois delimitadores(1 + 1), mesmo quando os nomes sao nulos
+// Mesmo com os nomes vazios, cada um ocupa um delimitador '|'.
 #define TAM_MINIMO_REGISTRO 21
-// no indice, o cabecalho e apenas o status. cada entrada tem id(4) e offset(8)
+
+// O índice tem um byte de status e pares de ID (4 bytes) e endereço (8 bytes).
 #define TAM_CABECALHO_INDICE 1
 #define TAM_REGISTRO_INDICE 12
 
+/**
+ * topoLista aponta para a remoção mais recente ou vale -1 se a lista estiver
+ * vazia. proxByteOffset indica onde anexar um registro. nroPoPs conta os ativos.
+ */
 typedef struct
 {
     char status;
@@ -26,29 +39,37 @@ typedef struct
     int nroPoPs;
 } CabecalhoPoPs;
 
+/** Os nomes terminam em '|' no arquivo. Uma sigla nula é gravada como "$$". */
 typedef struct
 {
     char removido;
-    int tamanhoRegistro; // tamanho total do registro em disco
+    int tamanhoRegistro; // Capacidade do bloco inteiro, inclusive a sobra.
     int64_t encadeamentoLista;
     int idPoPs;
-    char siglaPais[3]; // dois bytes no arquivo e terminador apenas em memoria
+    char siglaPais[3]; // Dois bytes em disco, mais '\0' em memória.
     char *nomePoPs;
     char *nomePais;
 } RegistroPoP;
 
+/** A posição em bytes identifica o início do PoP no arquivo de dados. */
 typedef struct
 {
     int idPoPs;
     int64_t byteoffset;
 } IndicePoPs;
 
-// o cabecalho das conexoes ocupa status(1) e quatro inteiros(16)
+// Conexões. O cabeçalho tem um byte de status e quatro inteiros.
 #define TAM_CABECALHO_CONEXOES 17
-// o registro ocupa marca(1), quatro inteiros(16) e unidade(1). controles ocupam 1 + 4
+// O registro contém a marca, quatro inteiros e a unidade. Os controles
+// são a marca e o RRN da próxima posição livre.
 #define TAM_REGISTRO_CONEXAO 18
 #define TAM_CONTROLE_CONEXAO 5
 
+/**
+ * topo_pilha guarda o último RRN liberado ou -1 quando a pilha está vazia.
+ * proxRRN inclui posições removidas. O total de ativos é proxRRN - nroRegRem.
+ * nroPares aumenta na importação e no reaproveitamento de uma posição.
+ */
 typedef struct
 {
     char status;
@@ -58,6 +79,7 @@ typedef struct
     int nroPares;
 } CabecalhoConexoes;
 
+/** Uma velocidade nula vale -1 e uma unidade nula vale '$'. */
 typedef struct
 {
     char removido;

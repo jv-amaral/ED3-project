@@ -5,9 +5,10 @@
 #include "escrita.h"
 #include "busca.h"
 
-// func 3
-// repete a busca no arquivo de conexoes para cada conjunto de criterios.
-// cada consulta percorre os registros desde o byte 17.
+/**
+ * Opção 3. Busca conexões que atendam a todos os critérios da consulta.
+ * Cada consulta é independente e pode retornar várias conexões.
+ */
 void busca_condicional(void)
 {
     char nome[100];
@@ -24,12 +25,11 @@ void busca_condicional(void)
         CriteriosConexoes criterios = ler_criterios_conexoes(quantidade_campos);
         RegistroConexao registro;
         int encontrados = 0;
-        // reinicia a varredura, porque a consulta anterior pode ter chegado ao fim
+        // A consulta anterior pode ter deixado o cursor no fim do arquivo.
         fseek(arquivo, TAM_CABECALHO_CONEXOES, SEEK_SET);
 
         while (ler_conexao(arquivo, &registro))
         {
-            // todos os criterios devem coincidir no mesmo registro ativo
             if (registro.removido == '0' && verificar_conexao(&criterios, &registro))
             {
                 imprimir_conexao(&registro);
@@ -38,7 +38,6 @@ void busca_condicional(void)
         }
         if (encontrados == 0)
             printf("Registro inexistente.\n");
-        // separa a saida de uma busca da seguinte
         printf("\n");
     }
     fclose(arquivo);

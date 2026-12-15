@@ -5,9 +5,10 @@
 #include "escrita.h"
 #include "busca.h"
 
-// func 7
-// atualiza os campos pedidos nas conexoes que atendem a busca.
-// a escrita e feita sobre o registro, que continua ocupando 18 bytes.
+/**
+ * Opção 7. Lê, para cada atualização, os critérios de busca e os novos valores.
+ * Como o tamanho é fixo, a conexão mantém o RRN mesmo que os IDs mudem.
+ */
 void atualizacao_registros(void)
 {
     char nome[100];
@@ -26,7 +27,6 @@ void atualizacao_registros(void)
         scanf("%d", &quantidade_busca);
         CriteriosConexoes criterios = ler_criterios_conexoes(quantidade_busca);
         scanf("%d", &quantidade_campos);
-        // os novos valores usam o mesmo formato campo e valor dos criterios de busca
         CriteriosConexoes valores = ler_criterios_conexoes(quantidade_campos);
 
         RegistroConexao registro;
@@ -35,12 +35,11 @@ void atualizacao_registros(void)
         {
             if (registro.removido == '0' && verificar_conexao(&criterios, &registro))
             {
-                // altera apenas a copia em memoria antes de voltar para gravar no arquivo
                 aplicar_atualizacoes_conexao(&registro, &valores);
-                // a leitura terminou no proximo registro. recua os 18 bytes do registro atual
+                // A leitura já avançou até o início do próximo registro.
                 fseek(arquivo, -TAM_REGISTRO_CONEXAO, SEEK_CUR);
                 escrever_conexao(arquivo, &registro);
-                // sincroniza a troca de escrita para leitura no mesmo arquivo
+                // O reposicionamento permite voltar à leitura depois da escrita em rb+.
                 fseek(arquivo, 0, SEEK_CUR);
             }
         }

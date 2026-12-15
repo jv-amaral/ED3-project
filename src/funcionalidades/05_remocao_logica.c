@@ -5,9 +5,10 @@
 #include "escrita.h"
 #include "busca.h"
 
-// func 5
-// procura as conexoes que devem ser removidas e coloca seus rrns na pilha.
-// a saida mostra o arquivo depois das alteracoes.
+/**
+ * Opção 5. Remove logicamente as conexões selecionadas em cada busca.
+ * A última posição liberada fica no topo da pilha para a próxima inserção.
+ */
 void remocao_logica(void)
 {
     char nome[100];
@@ -18,7 +19,6 @@ void remocao_logica(void)
         return;
 
     CabecalhoConexoes cabecalho = ler_cabecalho_conexoes(arquivo);
-    // marca a alteracao antes de percorrer e sobrescrever os registros encontrados
     alterar_status(arquivo, '0');
 
     for (int i = 0; i < quantidade_remocoes; i++)
@@ -34,12 +34,12 @@ void remocao_logica(void)
         {
             if (registro.removido == '0' && verificar_conexao(&criterios, &registro))
                 remover_conexao(arquivo, &cabecalho, &registro, rrn);
-            // o rrn cresce mesmo quando a leitura pulou um removido
+            // O RRN identifica a posição física, inclusive quando o registro foi removido.
             rrn++;
         }
     }
 
-    // o topo e os contadores acumulam as remocoes de todas as solicitacoes
+    // O cabeçalho reúne as remoções de todas as buscas do lote.
     cabecalho.status = '1';
     escrever_cabecalho_conexoes(arquivo, &cabecalho);
     fclose(arquivo);

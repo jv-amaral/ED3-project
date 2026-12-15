@@ -1,10 +1,13 @@
 #include <stdlib.h>
 #include "arquivos.h"
 
-// auxiliares compartilhadas pelos trabalhos 1 e 2
+/**
+ * @file
+ * Os arquivos de conexões, de PoPs e de índice usam o primeiro byte para o
+ * status. As operações de alteração mudam esse byte antes da primeira escrita
+ * e só restauram o status ao concluir a gravação.
+ */
 
-// abre o binario e confere o status. se falhar, mostra a mensagem e devolve null.
-// em sucesso, o cursor fica no inicio e quem chama deve fechar o arquivo.
 FILE *abrir_arquivo(char *nome, char *modo)
 {
     FILE *arquivo = fopen(nome, modo);
@@ -16,7 +19,6 @@ FILE *abrir_arquivo(char *nome, char *modo)
         return NULL;
     }
 
-    // o primeiro byte e o status. um arquivo inconsistente nao pode ser utilizado
     if (fread(&status, sizeof(char), 1, arquivo) != 1 || status != '1')
     {
         printf("Falha no processamento do arquivo.\n");
@@ -24,13 +26,12 @@ FILE *abrir_arquivo(char *nome, char *modo)
         return NULL;
     }
 
-    // devolve o cursor ao inicio para a proxima rotina poder ler o cabecalho completo
+    // O status também faz parte do cabeçalho que o chamador vai ler.
     rewind(arquivo);
     return arquivo;
 }
 
-// muda o primeiro byte e deixa o cursor logo depois dele.
-// o fflush envia essa marcacao ao arquivo antes das outras alteracoes.
+// O fflush envia a marca de alteração antes que os registros sejam modificados.
 void alterar_status(FILE *arquivo, char status)
 {
     fseek(arquivo, 0, SEEK_SET);
@@ -38,7 +39,7 @@ void alterar_status(FILE *arquivo, char status)
     fflush(arquivo);
 }
 
-// soma os bytes do binario, exibe a soma dividida por 100 e fecha o arquivo.
+// Rotina da disciplina. Cada byte entra na soma como um valor sem sinal.
 void BinarioNaTela(char *arquivo)
 {
     FILE *fs;
@@ -71,10 +72,8 @@ void BinarioNaTela(char *arquivo)
     fclose(fs);
 }
 
-// auxiliares trab. 1
-
-// le os campos do cabecalho de conexoes e devolve a estrutura preenchida.
-// depois da leitura, o cursor fica no byte 17.
+// Os campos são gravados separadamente, na mesma ordem em que são lidos.
+// Assim, os 17 bytes do cabeçalho independem do alinhamento da estrutura.
 CabecalhoConexoes ler_cabecalho_conexoes(FILE *arquivo)
 {
     CabecalhoConexoes cabecalho;
@@ -87,12 +86,9 @@ CabecalhoConexoes ler_cabecalho_conexoes(FILE *arquivo)
     return cabecalho;
 }
 
-// volta ao inicio para gravar o cabecalho das conexoes.
-// o cursor termina no comeco dos registros de dados.
 void escrever_cabecalho_conexoes(FILE *arquivo, CabecalhoConexoes *cabecalho)
 {
     fseek(arquivo, 0, SEEK_SET);
-    // escreve os campos separadamente para nao incluir o padding da estrutura
     fwrite(&cabecalho->status, sizeof(char), 1, arquivo);
     fwrite(&cabecalho->topo_pilha, sizeof(int), 1, arquivo);
     fwrite(&cabecalho->proxRRN, sizeof(int), 1, arquivo);
@@ -100,17 +96,14 @@ void escrever_cabecalho_conexoes(FILE *arquivo, CabecalhoConexoes *cabecalho)
     fwrite(&cabecalho->nroPares, sizeof(int), 1, arquivo);
 }
 
-// auxiliares trab. 2
-
-// busca o cabecalho dos pops no inicio do arquivo e devolve seus valores.
-// a leitura termina no byte 25.
+// No cadastro de PoPs, os endereços do topo da lista e do fim dos dados
+// são gravados em bytes, com 8 bytes por endereço.
 CabecalhoPoPs ler_cabecalho(FILE *arquivo)
 {
     CabecalhoPoPs cabecalho;
 
     fseek(arquivo, 0, SEEK_SET);
     fread(&cabecalho.status, sizeof(char), 1, arquivo);
-    // os offsets usam oito bytes, pois indicam posicoes em bytes no arquivo
     fread(&cabecalho.topoLista, sizeof(int64_t), 1, arquivo);
     fread(&cabecalho.proxByteOffset, sizeof(int64_t), 1, arquivo);
     fread(&cabecalho.nroRegRem, sizeof(int), 1, arquivo);
@@ -118,12 +111,9 @@ CabecalhoPoPs ler_cabecalho(FILE *arquivo)
     return cabecalho;
 }
 
-// grava os campos do cabecalho dos pops a partir do inicio do arquivo.
-// o status usado e o que ja esta na estrutura. o cursor fica no byte 25.
 void escrever_cabecalho(FILE *arquivo, CabecalhoPoPs *cabecalho)
 {
     fseek(arquivo, 0, SEEK_SET);
-    // o status ja deve estar definido em memoria junto com os contadores finais
     fwrite(&cabecalho->status, sizeof(char), 1, arquivo);
     fwrite(&cabecalho->topoLista, sizeof(int64_t), 1, arquivo);
     fwrite(&cabecalho->proxByteOffset, sizeof(int64_t), 1, arquivo);

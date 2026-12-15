@@ -5,14 +5,13 @@
 #include <stdio.h>
 #include "funcionalidades.h"
 
-// executa uma opcao da entrada padrao e devolve zero ao encerrar.
+// Cada execução trata uma opção, que pode incluir várias consultas.
 int main(void)
 {
     int funcionalidade;
     if (scanf("%d", &funcionalidade) != 1)
         return 0;
 
-    // escolhe a operacao informada na entrada padrao
     switch (funcionalidade)
     {
         case 1:

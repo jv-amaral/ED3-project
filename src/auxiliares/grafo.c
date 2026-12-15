@@ -7,10 +7,11 @@
 
 #define MBPS_POR_GBPS 1024.0
 
+// As posições no vetor seguem a ordem dos IDs, que podem não ser consecutivos.
 typedef struct Aresta
 {
-    int vizinho; // posicao do pop conectado no vetor de vertices
-    double velocidade_gbps; // -1 se a velocidade ou a unidade for nula
+    int vizinho; // Posição do vizinho no vetor de vértices.
+    double velocidade_gbps; // -1 quando falta a velocidade ou a unidade.
     struct Aresta *proxima;
 } Aresta;
 
@@ -29,8 +30,8 @@ struct Grafo
     int quantidade;
 };
 
-// descarta tambem grafos parcialmente construidos. quantidade inclui apenas os
-// vertices que ja receberam os nomes e a lista de adjacencia.
+// Se a carga falhar no meio do arquivo, grafo->quantidade só inclui
+// os vértices que já receberam os nomes lidos do cadastro.
 void liberar_grafo(Grafo *grafo)
 {
     if (grafo == NULL)
@@ -53,9 +54,11 @@ void liberar_grafo(Grafo *grafo)
     free(grafo);
 }
 
-// testa o ultimo byte previsto pelo cabecalho, pois um salto sobre um removido
-// pode passar do fim sem erro. devolve 1 com o cursor no primeiro registro
-// ou 0 se o arquivo estiver truncado ou algum posicionamento falhar.
+/**
+ * Confere se o último byte previsto no cabeçalho existe. Um fseek sobre um
+ * registro removido pode passar do fim do arquivo sem indicar erro. Em caso
+ * de sucesso, o cursor fica no início dos dados.
+ */
 static int conferir_tamanho(FILE *arquivo, int cabecalho, int64_t fim)
 {
     if (fim == cabecalho)
@@ -65,8 +68,11 @@ static int conferir_tamanho(FILE *arquivo, int cabecalho, int64_t fim)
            fseek(arquivo, cabecalho, SEEK_SET) == 0;
 }
 
-// percorre os pops do cabecalho ate o proximo offset. devolve 1 se carregou todos
-// os ativos em ordem. em falha, os vertices ja incluidos continuam no grafo.
+/**
+ * Carrega os PoPs ativos em ordem estritamente crescente de ID. Essa ordem
+ * permite buscar vértices por ID e ordenar vizinhos pela posição no vetor.
+ * Em caso de erro, retorna 0 e deixa o grafo parcial para liberar_grafo().
+ */
 static int carregar_vertices(FILE *arquivo, Grafo *grafo)
 {
     CabecalhoPoPs cab = ler_cabecalho(arquivo);
@@ -105,8 +111,7 @@ static int carregar_vertices(FILE *arquivo, Grafo *grafo)
             return 0;
         }
 
-        // cada leitura aloca dois nomes novos. a partir daqui eles pertencem
-        // ao vertice e serao liberados por liberar_grafo, inclusive em falha.
+        // Os nomes passam a pertencer ao vértice, inclusive se a carga falhar adiante.
         Vertice *vertice = &grafo->vertices[grafo->quantidade++];
         vertice->idPoPs = registro.idPoPs;
         vertice->nomePoPs = registro.nomePoPs;
@@ -116,7 +121,7 @@ static int carregar_vertices(FILE *arquivo, Grafo *grafo)
     return grafo->quantidade == cab.nroPoPs;
 }
 
-// procura um id no vetor ordenado em memoria. devolve a posicao ou -1 se ausente.
+/** Localiza o ID por busca binária e retorna sua posição no vetor ou -1. */
 static int buscar_vertice(const Grafo *grafo, int id)
 {
     int inicio = 0, fim = grafo->quantidade - 1;
@@ -134,8 +139,10 @@ static int buscar_vertice(const Grafo *grafo, int id)
     return -1;
 }
 
-// insere o vizinho na ordem dos ids. o vertice passa a ser dono do novo no.
-// o mesmo par de pops representa uma unica ligacao. devolve 0 se faltar memoria.
+/**
+ * Insere o vizinho em ordem crescente. Se o par já existe, preserva o peso
+ * da primeira ocorrência. Só retorna 0 se faltar memória.
+ */
 static int inserir_vizinho(Vertice *vertice, int vizinho, double velocidade_gbps)
 {
     Aresta **lugar = &vertice->vizinhos;
@@ -154,8 +161,11 @@ static int inserir_vizinho(Vertice *vertice, int vizinho, double velocidade_gbps
     return 1;
 }
 
-// le do cabecalho ate o ultimo rrn e liga os pares com dois pops ativos.
-// devolve 0 em falha de leitura ou insercao. o chamador descarta o grafo parcial.
+/**
+ * Inclui as ligações entre PoPs ativos. Uma conexão sem peso ainda participa
+ * da contagem de ciclos. Retorna 0 em caso de arquivo inválido, falha de
+ * leitura ou falta de memória.
+ */
 static int carregar_arestas(FILE *arquivo, Grafo *grafo)
 {
     CabecalhoConexoes cab = ler_cabecalho_conexoes(arquivo);
@@ -189,8 +199,7 @@ static int carregar_arestas(FILE *arquivo, Grafo *grafo)
             else
                 return 0;
         }
-        // cada extremidade guarda a referencia para a outra. a insercao ordenada
-        // vale tambem para o sentido inverso, que pode chegar fora de ordem.
+        // Uma ligação pertence às duas listas. Para um laço, basta uma entrada.
         if (!inserir_vizinho(&grafo->vertices[origem], destino, peso) ||
             (origem != destino && !inserir_vizinho(&grafo->vertices[destino], origem, peso)))
             return 0;
@@ -198,8 +207,7 @@ static int carregar_arestas(FILE *arquivo, Grafo *grafo)
     return 1;
 }
 
-// constroi vertices e listas sem reter os arquivos. devolve null em falha.
-// em sucesso, os cursores ficam apos os registros e o chamador libera o grafo.
+// Os dois arquivos podem ser fechados assim que a carga termina.
 Grafo *carregar_grafo(FILE *pops, FILE *conexoes)
 {
     Grafo *grafo = calloc(1, sizeof(*grafo));
@@ -209,8 +217,7 @@ Grafo *carregar_grafo(FILE *pops, FILE *conexoes)
     return NULL;
 }
 
-// escreve uma linha por pop com vizinhos, com a grafia do binario e pesos em mbps.
-// a consulta preserva as listas e os vertices isolados do grafo.
+// Um PoP isolado continua disponível para as consultas, mas não gera uma linha.
 void imprimir_adjacencias(const Grafo *grafo)
 {
     for (int i = 0; i < grafo->quantidade; i++)
@@ -234,18 +241,25 @@ void imprimir_adjacencias(const Grafo *grafo)
     }
 }
 
-// cada nivel da busca guarda o vertice e onde retomar a sua lista ao retroceder.
+/**
+ * Uma posição da pilha de busca. Ao voltar de um vizinho, a busca continua
+ * na próxima aresta do vértice atual.
+ */
 typedef struct
 {
     int vertice;
     const Aresta *proxima;
 } Passo;
 
-// conta cada ciclo a partir do menor id, nas listas de todas as componentes.
-// entre os dois sentidos, aceita aquele cujo primeiro vizinho tem id menor
-// que o ultimo. a volta pela mesma aresta fica excluida, pois os dois sao iguais.
-// um laco volta diretamente a origem uma unica vez. as marcas sao locais ao
-// caminho atual. devolve 0 em falha e libera a memoria auxiliar em ambos os casos.
+/**
+ * Enumera ciclos simples por busca em profundidade. Um vértice só fica marcado
+ * enquanto pertence ao caminho atual, pois pode fazer parte de outros ciclos.
+ *
+ * Para não contar rotações do mesmo ciclo, a origem deve ser o menor ID do
+ * percurso. Dos dois sentidos, só conta aquele em que o primeiro vizinho é
+ * menor que o último. A volta pela mesma aresta falha nesse teste. Um laço
+ * fecha o ciclo na própria origem e conta uma vez.
+ */
 int contar_ciclos(const Grafo *grafo, uint64_t *quantidade)
 {
     *quantidade = 0;
@@ -282,7 +296,7 @@ int contar_ciclos(const Grafo *grafo, uint64_t *quantidade)
                 }
                 (*quantidade)++;
             }
-            // partindo pelo ultimo vizinho, nao haveria id maior para fechar o ciclo.
+            // Começar pelo último vizinho não deixaria um vizinho maior para fechar o ciclo.
             else if (vizinho > origem && !no_caminho[vizinho] && (nivel > 0 || aresta->proxima != NULL))
             {
                 no_caminho[vizinho] = 1;
@@ -295,7 +309,10 @@ int contar_ciclos(const Grafo *grafo, uint64_t *quantidade)
     return sucesso;
 }
 
-// cada arco residual aponta para o arco da mesma ligacao no sentido contrario.
+/**
+ * O arco inverso permite devolver capacidade ao sentido oposto durante
+ * uma atualização de fluxo. As capacidades residuais estão em Mbps.
+ */
 typedef struct ArcoResidual
 {
     int destino;
@@ -307,11 +324,13 @@ typedef struct ArcoResidual
 typedef struct
 {
     ArcoResidual *vizinhos;
-    ArcoResidual *entrada; // arco que descobriu o vertice na busca em largura
+    ArcoResidual *entrada; // Arco que descobriu o vértice na busca em largura.
 } VerticeResidual;
 
-// conta cada ligacao uma vez. lacos e velocidades desconhecidas nao contribuem
-// para o fluxo. uma velocidade conhecida de zero ainda pode ligar dois pops.
+/**
+ * Conta uma vez cada ligação com peso conhecido entre vértices distintos.
+ * Uma ligação de capacidade zero ainda serve para testar se existe caminho.
+ */
 static size_t contar_ligacoes_conhecidas(const Grafo *grafo)
 {
     size_t quantidade = 0;
@@ -322,8 +341,10 @@ static size_t contar_ligacoes_conhecidas(const Grafo *grafo)
     return quantidade;
 }
 
-// monta as listas nos vetores reservados pelo chamador. cada consulta parte
-// das capacidades originais em mbps, iguais nos dois sentidos da ligacao.
+/**
+ * Monta uma rede residual para uma consulta. Cada ligação ocupa dois arcos
+ * nos vetores do chamador, ambos com a capacidade inicial da ligação em Mbps.
+ */
 static void montar_rede_residual(const Grafo *grafo, VerticeResidual *rede, ArcoResidual *arcos)
 {
     for (int i = 0; i < grafo->quantidade; i++)
@@ -345,9 +366,12 @@ static void montar_rede_residual(const Grafo *grafo, VerticeResidual *rede, Arco
     }
 }
 
-// busca em largura pelos arcos com pelo menos a capacidade minima pedida.
-// devolve 1 ao atingir o destino e deixa o caminho nos arcos de entrada,
-// ou 0 se a fila acabar. a fila do chamador comporta todos os vertices.
+/**
+ * Busca em largura pelos arcos com capacidade residual acima ou igual ao
+ * limite informado. Com limite 1, só entram arcos de capacidade positiva.
+ * Se alcançar o destino, retorna 1 e deixa o caminho nos arcos de entrada.
+ * A fila precisa de uma posição por vértice.
+ */
 static int buscar_caminho_residual(VerticeResidual *rede, int n, int *fila,
                                   int origem, int destino, int minimo)
 {
@@ -373,15 +397,17 @@ static int buscar_caminho_residual(VerticeResidual *rede, int n, int *fila,
     return 0;
 }
 
-// aplica edmonds-karp na rede da consulta. grava -1 quando nao ha caminho
-// de capacidade conhecida e devolve 0 apenas se a soma nao couber em int64_t.
+/**
+ * Edmonds–Karp. Aumenta o fluxo até esgotar os caminhos com capacidade
+ * positiva. Retorna 0 se a soma exceder INT64_MAX.
+ */
 static int edmonds_karp(VerticeResidual *rede, int n, int *fila,
                         int origem, int destino, int64_t *fluxo)
 {
     *fluxo = 0;
     while (buscar_caminho_residual(rede, n, fila, origem, destino, 1))
     {
-        // o menor residual do caminho limita quanto pode ser enviado desta vez.
+        // O arco de menor capacidade residual limita o aumento deste caminho.
         int64_t aumento = INT64_MAX;
         for (int v = destino; v != origem; v = rede[v].entrada->inverso->destino)
             if (rede[v].entrada->capacidade < aumento)
@@ -391,8 +417,8 @@ static int edmonds_karp(VerticeResidual *rede, int n, int *fila,
             return 0;
         *fluxo += aumento;
 
-        // gastar capacidade na ida permite desfazer o mesmo fluxo na volta
-        // e redireciona-lo se outra busca encontrar um caminho melhor.
+        // O arco inverso permite desfazer parte do fluxo e redirecioná-lo
+        // se uma busca posterior encontrar outro caminho.
         for (int v = destino; v != origem; )
         {
             ArcoResidual *a = rede[v].entrada;
@@ -402,20 +428,19 @@ static int edmonds_karp(VerticeResidual *rede, int n, int *fila,
         }
     }
 
-    // distingue um caminho de capacidade zero da falta de caminho conhecido.
+    // Com mínimo zero, a busca distingue fluxo nulo de ausência de caminho.
     if (*fluxo == 0 && !buscar_caminho_residual(rede, n, fila, origem, destino, 0))
         *fluxo = -1;
     return 1;
 }
 
-// grava o fluxo em mbps ou -1 quando o par nao puder ser avaliado.
-// libera os vetores sem alterar o grafo. devolve 1 em sucesso ou 0 em falha.
+// A rede residual é exclusiva desta consulta. Alterá-la preserva o grafo
+// original para os próximos pares de origem e destino.
 int calcular_fluxo_maximo(const Grafo *grafo, int id_origem, int id_destino, int64_t *fluxo)
 {
     int origem = buscar_vertice(grafo, id_origem);
     int destino = buscar_vertice(grafo, id_destino);
     *fluxo = -1;
-    // o fluxo exige dois pops existentes e distintos.
     if (origem < 0 || destino < 0 || origem == destino)
         return 1;
 
@@ -439,12 +464,15 @@ int calcular_fluxo_maximo(const Grafo *grafo, int id_origem, int id_destino, int
     return sucesso;
 }
 
-// executa dijkstra a partir de inicio usando a soma das velocidades em gbps.
-// dist[i] guarda a menor soma ate o vertice i (-1 indica nao alcancado). devolve 0 se faltar memoria.
+/**
+ * Dijkstra com seleção linear do próximo vértice. dist[i] guarda a menor
+ * soma de velocidades em Gbps desde o vértice inicial, ou -1 se i for inacessível.
+ * Retorna 0 se faltar memória para as marcas de visita.
+ */
 static int dijkstra(const Grafo *grafo, int inicio, double *dist)
 {
     int n = grafo->quantidade;
-    char *visitado = calloc(n, sizeof(char)); // marca vertices ja fechados
+    char *visitado = calloc(n, sizeof(char));
     if (visitado == NULL)
         return 0;
 
@@ -454,7 +482,7 @@ static int dijkstra(const Grafo *grafo, int inicio, double *dist)
 
     for (int passo = 0; passo < n; passo++)
     {
-        // escolhe o vertice nao visitado com menor distancia conhecida
+        // O vértice alcançável de menor distância já tem seu custo definitivo.
         int atual = -1;
         for (int i = 0; i < n; i++)
         {
@@ -466,7 +494,6 @@ static int dijkstra(const Grafo *grafo, int inicio, double *dist)
             break;
 
         visitado[atual] = 1;
-        // relaxa todas as arestas com velocidade valida saindo do vertice atual
         for (const Aresta *a = grafo->vertices[atual].vizinhos; a != NULL; a = a->proxima)
         {
             if (a->velocidade_gbps < 0.0 || visitado[a->vizinho])
@@ -481,17 +508,14 @@ static int dijkstra(const Grafo *grafo, int inicio, double *dist)
     return 1;
 }
 
-// calcula o menor caminho em mbps de origem ate destino passando por parada.
-// como o grafo e nao direcionado, basta rodar dijkstra uma vez saindo da parada.
-// libera o vetor de distancias. devolve 0 em falha ou 1 com o comprimento
-// calculado, usando -1 se nao houver caminho ou faltar um dos pops.
+// Como a rede é não direcionada, a distância da parada até a origem é a mesma
+// da origem até a parada. Uma execução de Dijkstra cobre os dois trechos.
 int caminho_minimo_com_parada(const Grafo *grafo, int id_origem, int id_destino,
                               int id_parada, double *comprimento)
 {
     int origem = buscar_vertice(grafo, id_origem);
     int destino = buscar_vertice(grafo, id_destino);
     int parada = buscar_vertice(grafo, id_parada);
-    // se algum dos tres pops nao existir no grafo, nao ha caminho possivel
     if (origem < 0 || destino < 0 || parada < 0)
     {
         *comprimento = -1.0;
@@ -505,7 +529,7 @@ int caminho_minimo_com_parada(const Grafo *grafo, int id_origem, int id_destino,
     int sucesso = dijkstra(grafo, parada, dist);
     if (sucesso)
     {
-        // soma dist(parada -> origem) + dist(parada -> destino) e converte para mbps
+        // A conversão para Mbps ocorre depois da soma dos dois trechos.
         if (dist[origem] < 0.0 || dist[destino] < 0.0)
             *comprimento = -1.0;
         else

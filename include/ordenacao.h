@@ -4,17 +4,26 @@
 #include <stdio.h>
 #include "estruturas.h"
 
-// le os pares ordem/campo da entrada e devolve o vetor com os indices dos campos.
-// quem chama libera o vetor. devolve null se algum parametro for invalido.
+/**
+ * Lê pares de prioridade e campo para conexões (tipo 1) ou PoPs (tipo 2).
+ * Retorna os códigos dos campos em ordem de prioridade ou NULL em erro.
+ * O chamador libera o vetor.
+ */
 int *ler_campos_ordenacao(int tipo_arquivo, int qtd_campos);
 
-// carrega as conexoes ativas, ordena com qsort_r e grava o novo binario sem removidos.
-// devolve 1 em sucesso ou 0 em falha de leitura, memoria ou escrita.
+/**
+ * Grava as conexões ativas em ordem crescente em outro arquivo, sem posições
+ * removidas. Fecha a saída e mantém a entrada aberta. Retorna 1 em sucesso
+ * e 0 em caso de erro.
+ */
 int ordenar_arquivo_conexoes(FILE *entrada, const char *nome_saida,
                              const int *campos, int qtd_campos);
 
-// carrega os pops ativos, ordena com qsort_r e grava o novo binario sem removidos.
-// devolve 1 em sucesso ou 0 em falha de leitura, memoria ou escrita.
+/**
+ * Grava os PoPs ativos em ordem crescente em outro arquivo, sem espaços
+ * removidos nem sobras. Fecha a saída e mantém a entrada aberta. Retorna 1
+ * em sucesso e 0 em caso de erro.
+ */
 int ordenar_arquivo_pops(FILE *entrada, const char *nome_saida,
                          const int *campos, int qtd_campos);
 

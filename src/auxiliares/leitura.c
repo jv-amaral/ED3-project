@@ -3,19 +3,25 @@
 #include <string.h>
 #include "leitura.h"
 
-// auxiliares compartilhadas pelos trabalhos 1 e 2
+/**
+ * @file
+ * Na leitura do CSV, os campos compartilham a memória da linha. Na leitura
+ * de PoPs do binário ou da entrada padrão, cada nome tem sua própria alocação.
+ * Essa diferença determina quando usar liberar_registro().
+ */
 
-// le strings entre aspas ou nulo para um buffer reservado pelo chamador.
+// As opções de inserção usam a rotina da disciplina para os campos curtos
+// com tamanho conhecido, como a unidade de medida e a sigla do país.
 void ScanQuoteString(char *str)
 {
     int R;
 
     while ((R = getchar()) != EOF && isspace(R))
-        ; // ignora os espacos antes do valor
+        ; // Ignora espaços antes do valor.
 
     if (R == 'N' || R == 'n')
     {
-        // consome o restante da palavra nulo.
+        // O primeiro caractere de NULO já foi consumido.
         getchar();
         getchar();
         getchar();
@@ -27,11 +33,10 @@ void ScanQuoteString(char *str)
         {
             strcpy(str, "");
         }
-        getchar(); // ignorar aspas fechando
+        getchar(); // Consome as aspas finais.
     }
     else if (R != EOF)
     {
-        // sem aspas, o primeiro caractere ja foi consumido.
         str[0] = R;
         scanf("%s", &str[1]);
     }
@@ -41,25 +46,20 @@ void ScanQuoteString(char *str)
     }
 }
 
-// le ate a quebra de linha, aumentando o espaco do buffer quando precisa.
-// devolve 1 para uma linha lida, 0 no fim do csv ou -1 se faltar memoria.
-// atualiza linha e capacidade. quem chama libera o buffer ao terminar as leituras.
 int ler_linha_csv(FILE *csv, char **linha, size_t *capacidade)
 {
     size_t tamanho = 0;
     int caractere;
 
-    // primeira chamada vai alocar espaco
     while ((caractere = fgetc(csv)) != EOF)
     {
-        // reserva espaco tambem para o terminador '\0' usado em memoria.
+        // Reserva também um byte para o terminador '\0'.
         if (tamanho + 1 >= *capacidade)
         {
             size_t nova_capacidade = *capacidade == 0 ? 128 : *capacidade * 2;
             char *nova_linha = realloc(*linha, nova_capacidade);
             if (nova_linha == NULL)
                 return -1;
-            // realloc pode mudar o endereco, entao atualiza o ponteiro usado pelo chamador
             *linha = nova_linha;
             *capacidade = nova_capacidade;
         }
@@ -70,15 +70,14 @@ int ler_linha_csv(FILE *csv, char **linha, size_t *capacidade)
 
     if (caractere == EOF && tamanho == 0)
         return 0;
-    // aceita tanto a quebra de linha do linux (lf) quanto a do windows (crlf).
+    // Remove o retorno de carro dos arquivos com quebra de linha CRLF.
     if (tamanho > 0 && (*linha)[tamanho - 1] == '\r')
         tamanho--;
     (*linha)[tamanho] = '\0';
     return 1;
 }
 
-// troca as virgulas por terminadores e guarda o inicio de cada campo.
-// devolve a quantidade de colunas, ou -1 se passar do limite. os ponteiros usam a propria linha.
+// Cada vírgula encerra um campo, inclusive quando duas aparecem em sequência.
 int separar_campos_csv(char *linha, char *campos[], int max_campos)
 {
     int quantidade = 0;
@@ -91,7 +90,7 @@ int separar_campos_csv(char *linha, char *campos[], int max_campos)
         if (virgula != NULL)
             *virgula = '\0';
 
-        // um campo vazio ou composto apenas de espacos representa um valor nulo.
+        // Campos formados apenas por espaços têm o mesmo valor que um campo vazio.
         char *caractere = inicio;
         while (isspace((unsigned char)*caractere))
             caractere++;
@@ -100,14 +99,12 @@ int separar_campos_csv(char *linha, char *campos[], int max_campos)
 
         if (virgula == NULL)
             return quantidade;
-        // mesmo se o proximo trecho estiver vazio, ele ainda conta como um campo
+        // Uma vírgula no fim da linha ainda separa uma última coluna vazia.
         inicio = virgula + 1;
     }
-    return -1; // mais colunas do que o esperado.
+    return -1;
 }
 
-// le um valor do terminal, com ou sem aspas. nulo sem aspas vira string vazia.
-// quem chama libera a string devolvida. retorna null se faltar memoria.
 char *ler_valor(void)
 {
     int caractere;
@@ -116,7 +113,7 @@ char *ler_valor(void)
         caractere = getchar();
     } while (caractere != EOF && isspace((unsigned char)caractere));
 
-    // dentro de aspas, os espacos fazem parte do valor e nao encerram a leitura
+    // Dentro de aspas, os espaços fazem parte do valor.
     int entre_aspas = caractere == '"';
     if (entre_aspas)
         caractere = getchar();
@@ -133,7 +130,6 @@ char *ler_valor(void)
             (!entre_aspas && isspace((unsigned char)caractere)))
             break;
 
-        // mantem espaco para o terminador enquanto o texto cresce
         if (tamanho + 1 == capacidade)
         {
             capacidade *= 2;
@@ -149,17 +145,14 @@ char *ler_valor(void)
         caractere = getchar();
     }
 
-    // nulo entre aspas e texto. sem aspas representa um campo vazio
+    // A palavra "NULO" entre aspas é texto literal.
     valor[tamanho] = '\0';
     if (!entre_aspas && strcmp(valor, "NULO") == 0)
         valor[0] = '\0';
     return valor;
 }
 
-// auxiliares trab. 1
-
-// devolve 1 com o cursor na proxima conexao, ou 0 no fim ou em falha.
-// a marca de removido faz pular os 17 bytes restantes com fseek.
+// Numa conexão removida, a marca basta para avançar o restante dos 18 bytes.
 int ler_conexao(FILE *arquivo, RegistroConexao *registro)
 {
     if (fread(&registro->removido, sizeof(char), 1, arquivo) != 1)
@@ -175,30 +168,28 @@ int ler_conexao(FILE *arquivo, RegistroConexao *registro)
            fread(&registro->unidade_medida, sizeof(char), 1, arquivo) == 1;
 }
 
-// monta uma conexao com os quatro valores da entrada.
-// velocidade nula fica -1 e unidade nula fica com o caractere de lixo.
 RegistroConexao ler_conexao_terminal(void)
 {
     RegistroConexao registro;
     registro.removido = '0';
     registro.encadeamento = -1;
     scanf("%d %d", &registro.idPoPs, &registro.idPoPsConectado);
-    // a velocidade e lida como texto para aceitar o numero ou nulo
+    // Ler a velocidade como texto permite distinguir NULO de uma velocidade zero.
     char *velocidade = ler_valor();
     char unidade[2];
     ScanQuoteString(unidade);
 
     registro.velocidade = velocidade[0] == '\0' ? -1 : atoi(velocidade);
     registro.unidade_medida = unidade[0] == '\0' ? '$' : unidade[0];
-    // os valores ja foram copiados para os campos numericos e para a unidade
     free(velocidade);
     return registro;
 }
 
-// auxiliares trab. 2
-
-// le ate a barra vertical, descontando do registro os bytes do texto e da barra.
-// o cursor fica apos a barra. quem chama libera o texto. devolve null em falha.
+/**
+ * Lê até '|' sem ultrapassar o bloco atual. Desconta de *restantes os bytes
+ * do texto e o delimitador. O chamador libera a string. Retorna NULL se
+ * faltar memória ou se o campo terminar sem delimitador.
+ */
 static char *ler_campo_variavel(FILE *arquivo, int *restantes)
 {
     if (*restantes <= 0)
@@ -211,7 +202,6 @@ static char *ler_campo_variavel(FILE *arquivo, int *restantes)
     int caractere;
     while (tamanho < *restantes && (caractere = fgetc(arquivo)) != EOF)
     {
-        // a barra termina o campo no disco. na memoria, ela e substituida por zero
         if (caractere == '|')
         {
             texto[tamanho] = '\0';
@@ -221,16 +211,15 @@ static char *ler_campo_variavel(FILE *arquivo, int *restantes)
         texto[tamanho++] = (char)caractere;
     }
 
-    // sem encontrar o delimitador, descarta a leitura incompleta
     free(texto);
     return NULL;
 }
 
-// le um pop da posicao atual. devolve 1 se leu ou pulou um registro e 0 no fim ou em falha.
-// pula removidos pelo tamanho e termina no proximo registro. liberar_registro descarta os nomes lidos.
+// Nos PoPs, o tamanho gravado vale para todo o bloco, inclusive o preenchimento
+// deixado por um registro menor que reutilizou o espaço.
 int ler_registro(FILE *arquivo, RegistroPoP *registro)
 {
-    // removidos nao recebem nomes alocados, mas podem passar pela rotina de liberacao
+    // É seguro chamar liberar_registro() mesmo depois de pular um removido.
     registro->nomePoPs = NULL;
     registro->nomePais = NULL;
 
@@ -240,7 +229,6 @@ int ler_registro(FILE *arquivo, RegistroPoP *registro)
         registro->tamanhoRegistro < TAM_MINIMO_REGISTRO)
         return 0;
 
-    // apenas os dois primeiros campos sao lidos antes de pular um removido
     if (registro->removido == '1')
         return fseek(arquivo, registro->tamanhoRegistro - TAM_CONTROLE_INICIAL, SEEK_CUR) == 0;
 
@@ -250,14 +238,14 @@ int ler_registro(FILE *arquivo, RegistroPoP *registro)
         return 0;
     registro->siglaPais[2] = '\0';
 
-    // cada leitura desconta seu campo e o delimitador, sem invadir o proximo registro.
+    // Cada nome consome parte da mesma área variável.
     int sobra = registro->tamanhoRegistro - TAM_FIXO_REGISTRO;
     registro->nomePoPs = ler_campo_variavel(arquivo, &sobra);
     if (registro->nomePoPs == NULL)
         return 0;
     registro->nomePais = ler_campo_variavel(arquivo, &sobra);
 
-    // depois da segunda barra, so ha bytes a pular se o bloco tiver sobra.
+    // A sobra depois do segundo '|' pertence a este bloco e deve ser pulada.
     if (registro->nomePais == NULL || (sobra > 0 && fseek(arquivo, sobra, SEEK_CUR) != 0))
     {
         liberar_registro(registro);
@@ -267,29 +255,24 @@ int ler_registro(FILE *arquivo, RegistroPoP *registro)
     return 1;
 }
 
-// libera os nomes guardados no registro e deixa os ponteiros vazios.
 void liberar_registro(RegistroPoP *registro)
 {
     free(registro->nomePoPs);
     free(registro->nomePais);
-    // depois da liberacao, o registro nao deve continuar apontando para esses textos
     registro->nomePoPs = NULL;
     registro->nomePais = NULL;
 }
 
-// le id, nome do pop, pais e sigla do terminal e devolve o registro pronto para inserir.
-// os nomes usam memoria alocada por ler_valor e devem ser liberados depois da gravacao.
 RegistroPoP ler_pop_terminal(void)
 {
     RegistroPoP registro;
     scanf("%d", &registro.idPoPs);
     registro.nomePoPs = ler_valor();
     registro.nomePais = ler_valor();
-    // a sigla tem dois caracteres. o terceiro byte fica para o terminador
     char sigla[3];
     ScanQuoteString(sigla);
 
-    // a sigla ocupa dois bytes. os nomes vazios serao gravados apenas com o delimitador
+    // Os dois bytes da sigla vão ao arquivo. O terminador só existe em memória.
     memcpy(registro.siglaPais, sigla[0] == '\0' ? "$$" : sigla, 2);
     registro.siglaPais[2] = '\0';
 

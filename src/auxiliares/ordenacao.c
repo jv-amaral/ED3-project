@@ -6,7 +6,10 @@
 #include "leitura.h"
 #include "ordenacao.h"
 
-// o contexto pertence a uma unica ordenacao e e passado diretamente ao comparador.
+/**
+ * O qsort_r ordena posições. O contexto permite que cada comparador consulte
+ * os registros e a prioridade dos campos sem depender de variáveis globais.
+ */
 typedef struct
 {
     const void *registros;
@@ -14,8 +17,7 @@ typedef struct
     int quantidade;
 } CriteriosOrdenacao;
 
-// compara inteiros ou caracteres com nulos no fim. devolve zero em empate,
-// valor negativo se a vem antes de b ou positivo se a vem depois.
+/** Compara números ou unidades de medida, colocando o marcador nulo no fim. */
 static int comparar_valor(int a, int b, int nulo)
 {
     if (a == b)
@@ -27,7 +29,7 @@ static int comparar_valor(int a, int b, int nulo)
     return a < b ? -1 : 1;
 }
 
-// compara nomes ou siglas, com nulos no fim. o sinal do retorno segue strcmp.
+/** Compara nomes e siglas com strcmp, deixando os textos nulos por último. */
 static int comparar_texto(const char *a, const char *b, char nulo)
 {
     if (a[0] == nulo && b[0] == nulo)
@@ -39,8 +41,6 @@ static int comparar_texto(const char *a, const char *b, char nulo)
     return strcmp(a, b);
 }
 
-// le os n pares (ordem, nome_campo) e monta o vetor com o indice de cada campo.
-// o chamador libera o vetor. devolve null em falha de leitura, parametro ou memoria.
 int *ler_campos_ordenacao(int tipo_arquivo, int qtd_campos)
 {
     if ((tipo_arquivo != 1 && tipo_arquivo != 2) || qtd_campos <= 0)
@@ -57,7 +57,7 @@ int *ler_campos_ordenacao(int tipo_arquivo, int qtd_campos)
     for (int i = 0; i < qtd_campos; i++)
         campos[i] = -1;
 
-    // posiciona cada campo na prioridade informada por ordem (1 ate n)
+    // As prioridades vão de 1 a n e podem vir em qualquer ordem na entrada.
     for (int i = 0; i < qtd_campos; i++)
     {
         int ordem;
@@ -83,8 +83,10 @@ int *ler_campos_ordenacao(int tipo_arquivo, int qtd_campos)
     return campos;
 }
 
-// compara duas conexoes na ordem pedida. devolve o sinal da primeira
-// diferenca entre os campos ou, em empate, entre as posicoes originais.
+/**
+ * Compara os campos das conexões por prioridade e desempata pela posição
+ * original. A velocidade e a unidade são chaves independentes.
+ */
 static int comparar_conexoes(const void *p1, const void *p2, void *contexto)
 {
     const CriteriosOrdenacao *criterios = contexto;
@@ -108,12 +110,14 @@ static int comparar_conexoes(const void *p1, const void *p2, void *contexto)
         if (res != 0)
             return res;
     }
-    // desempata pela posicao original para preservar a ordem do arquivo.
+    // A posição original torna a ordem dos empates independente da estabilidade de qsort_r.
     return (ia > ib) - (ia < ib);
 }
 
-// compara dois pops na ordem pedida. devolve o sinal da primeira
-// diferenca entre os campos ou, em empate, entre as posicoes originais.
+/**
+ * Compara os PoPs por prioridade. Um nome nulo é vazio e uma sigla nula
+ * começa com o caractere de preenchimento.
+ */
 static int comparar_pops(const void *p1, const void *p2, void *contexto)
 {
     const CriteriosOrdenacao *criterios = contexto;
@@ -137,12 +141,14 @@ static int comparar_pops(const void *p1, const void *p2, void *contexto)
         if (res != 0)
             return res;
     }
-    // desempata pela posicao original para preservar a ordem do arquivo.
+    // Para chaves iguais, mantém a ordem de leitura dos registros.
     return (ia > ib) - (ia < ib);
 }
 
-// ordena somente as posicoes dos registros em memoria com qsort_r.
-// o chamador libera o vetor devolvido. retorna null se faltar memoria.
+/**
+ * Retorna uma permutação dos índices do vetor, sem mover os registros.
+ * O chamador libera a permutação. Retorna NULL se faltar memória.
+ */
 static int *ordenar_posicoes(const void *registros, int quantidade, const int *campos,
                              int qtd_campos, int (*comparar)(const void *, const void *, void *))
 {
@@ -158,8 +164,6 @@ static int *ordenar_posicoes(const void *registros, int quantidade, const int *c
     return ordem;
 }
 
-// ordena as conexoes ativas e fecha a saida sem removidos. devolve 1 em sucesso
-// com a entrada apos o ultimo rrn, ou 0 em falha. o chamador fecha a entrada.
 int ordenar_arquivo_conexoes(FILE *entrada, const char *nome_saida,
                              const int *campos, int qtd_campos)
 {
@@ -167,13 +171,12 @@ int ordenar_arquivo_conexoes(FILE *entrada, const char *nome_saida,
     if (ferror(entrada) || feof(entrada) || cab_entrada.proxRRN < 0)
         return 0;
 
-    // o proximo rrn limita a quantidade de registros no arquivo
+    // proxRRN inclui posições removidas e limita o tamanho do vetor de ativos.
     int limite = cab_entrada.proxRRN > 0 ? cab_entrada.proxRRN : 1;
     RegistroConexao *registros = malloc(limite * sizeof(RegistroConexao));
     if (registros == NULL)
         return 0;
 
-    // carrega apenas as conexoes ativas, descartando as logicamente removidas
     int qtd = 0;
     int sucesso = 1;
     RegistroConexao reg;
@@ -195,7 +198,7 @@ int ordenar_arquivo_conexoes(FILE *entrada, const char *nome_saida,
     if (sucesso)
         ordem = ordenar_posicoes(registros, qtd, campos, qtd_campos, comparar_conexoes);
 
-    // abre a saida apenas depois de carregar e ordenar todos os registros.
+    // A saída só pode ser sobrescrita depois da leitura e da ordenação.
     FILE *saida = ordem != NULL ? fopen(nome_saida, "wb") : NULL;
     if (saida != NULL)
     {
@@ -221,8 +224,6 @@ int ordenar_arquivo_conexoes(FILE *entrada, const char *nome_saida,
     return sucesso;
 }
 
-// ordena os pops ativos e fecha a saida sem removidos nem sobra. devolve 1 em
-// sucesso com a entrada no proximo offset, ou 0 em falha. o chamador fecha a entrada.
 int ordenar_arquivo_pops(FILE *entrada, const char *nome_saida,
                          const int *campos, int qtd_campos)
 {
@@ -231,13 +232,13 @@ int ordenar_arquivo_pops(FILE *entrada, const char *nome_saida,
         cab_entrada.proxByteOffset < TAM_CABECALHO)
         return 0;
 
-    // reserva espaco exato para os pops ativos indicados no cabecalho
     int limite = cab_entrada.nroPoPs > 0 ? cab_entrada.nroPoPs : 1;
     RegistroPoP *registros = malloc(limite * sizeof(RegistroPoP));
     if (registros == NULL)
         return 0;
 
-    // percorre os registros ate o proximo offset, guardando apenas os ativos
+    // O endereço de leitura avança pelo tamanho original, mesmo que o bloco
+    // seja compactado antes da gravação.
     int qtd = 0;
     int sucesso = 1;
     int64_t pos = TAM_CABECALHO;
@@ -262,7 +263,7 @@ int ordenar_arquivo_pops(FILE *entrada, const char *nome_saida,
             break;
         }
 
-        // recalcula o tamanho exato, retirando eventual lixo de espacos reaproveitados
+        // A cópia ordenada precisa apenas dos campos e dos dois delimitadores.
         reg.encadeamentoLista = -1;
         reg.tamanhoRegistro = TAM_MINIMO_REGISTRO + strlen(reg.nomePoPs) + strlen(reg.nomePais);
         registros[qtd++] = reg;
@@ -272,7 +273,6 @@ int ordenar_arquivo_pops(FILE *entrada, const char *nome_saida,
     if (sucesso)
         ordem = ordenar_posicoes(registros, qtd, campos, qtd_campos, comparar_pops);
 
-    // abre a saida apenas depois de carregar e ordenar todos os registros.
     FILE *saida = ordem != NULL ? fopen(nome_saida, "wb") : NULL;
     if (saida != NULL)
     {
