@@ -7,18 +7,16 @@
 #include "indice.h"
 #include "leitura.h"
 
-/**
- * Aplica os novos valores a um PoP e ajusta o índice se a chave ou o endereço
- * mudar. Retorna 0 para chave inválida ou falha de acesso e 1 em caso de sucesso.
- * O chamador continua responsável pelos nomes do registro.
- */
+// aplica os valores ao pop indicado pela posicao no indice do arquivo
+// retorna 1 com o cursor apos o bloco gravado ou 0 se a chave ou o acesso falhar
+// o chamador libera os nomes do registro, inclusive quando forem substituidos
 static int atualizar_pop(ArquivoIndexado *arquivo, RegistroPoP *registro,
                          int posicao_indice, CriteriosPoPs *valores)
 {
     if (posicao_indice < 0)
         return 0;
 
-    // O próprio ID pode ser mantido. Um novo ID precisa estar livre.
+    // manter o id atual e permitido, mas o id de outro pop nao pode ser reutilizado
     int id_antigo = registro->idPoPs;
     if (valores->buscar_id && (valores->idPoPs == -1 ||
         (valores->idPoPs != id_antigo &&
@@ -26,23 +24,25 @@ static int atualizar_pop(ArquivoIndexado *arquivo, RegistroPoP *registro,
         return 0;
 
     modifica_registro(registro, valores);
+    // compara o espaco exigido pelos novos nomes com a capacidade do bloco original
     int tamanho = TAM_MINIMO_REGISTRO + strlen(registro->nomePoPs) + strlen(registro->nomePais);
     int64_t posicao = arquivo->indice[posicao_indice].byteoffset;
     if (tamanho <= registro->tamanhoRegistro)
     {
-        // Preserva a capacidade do bloco para que o próximo registro não se desloque.
+        // volta ao inicio do bloco e preserva seu tamanho para nao deslocar o proximo pop
         if (fseek(arquivo->dados, posicao, SEEK_SET) != 0)
             return 0;
         escrever_registro(arquivo->dados, registro);
     }
     else
     {
-        // O registro cresceu. A reinserção escolhe o maior bloco em que ele caiba.
+        // remove usando o tamanho antigo antes de pedir um bloco maior por worst fit
         remover_registro(arquivo->dados, &arquivo->cabecalho, registro, posicao);
         registro->tamanhoRegistro = tamanho;
         posicao = inserir_pop(arquivo->dados, &arquivo->cabecalho, registro);
     }
 
+    // a mudanca de id pode alterar a ordem do vetor e a mudanca de bloco altera o endereco
     if (id_antigo != registro->idPoPs || posicao != arquivo->indice[posicao_indice].byteoffset)
     {
         retirar_do_indice(arquivo->indice, &arquivo->quantidade, posicao_indice);
@@ -51,14 +51,13 @@ static int atualizar_pop(ArquivoIndexado *arquivo, RegistroPoP *registro,
     return !ferror(arquivo->dados);
 }
 
-/**
- * Guarda os endereços selecionados antes de iniciar as escritas. Assim, um PoP
- * que migre para uma posição adiante não será atualizado duas vezes na mesma
- * busca. Retorna 1 mesmo se a seleção estiver vazia e 0 em caso de erro.
- */
+// seleciona pelos criterios e aplica os valores uma vez por pop, sem exigir o id
+// libera o vetor de posicoes e os nomes lidos, inclusive se houver erro
+// retorna 0 em falha ou 1 com o cursor no fim da busca ou apos a ultima atualizacao
 static int atualizar_por_varredura(ArquivoIndexado *arquivo, CriteriosPoPs *criterios,
                                    CriteriosPoPs *valores)
 {
+    // guarda apenas os enderecos para nao manter todos os nomes em memoria
     int64_t *posicoes = calloc((size_t)arquivo->quantidade + 1, sizeof(*posicoes));
     if (posicoes == NULL)
         return 0;
@@ -67,6 +66,7 @@ static int atualizar_por_varredura(ArquivoIndexado *arquivo, CriteriosPoPs *crit
     int quantidade = 0;
     int64_t offset = TAM_CABECALHO;
     int sucesso = fseek(arquivo->dados, offset, SEEK_SET) == 0;
+    // termina a selecao antes de escrever para nao atualizar duas vezes um pop movido adiante
     while (sucesso && offset < arquivo->cabecalho.proxByteOffset)
     {
         if (!ler_registro(arquivo->dados, &registro))
@@ -76,18 +76,20 @@ static int atualizar_por_varredura(ArquivoIndexado *arquivo, CriteriosPoPs *crit
         }
         if (registro.removido == '0' && verificar_criterios(criterios, &registro))
         {
-            // Uma única chave nova não pode ser atribuída a vários PoPs.
+            // a selecao nao pode exceder o total de ativos nem atribuir um mesmo id a dois pops
             if (quantidade == arquivo->quantidade || (valores->buscar_id && quantidade > 0))
                 sucesso = 0;
             else
                 posicoes[quantidade++] = offset;
         }
+        // o tamanho fisico inclui os bytes de preenchimento e os blocos removidos tambem contam
         offset += registro.tamanhoRegistro;
         liberar_registro(&registro);
     }
 
     for (int i = 0; sucesso && i < quantidade; i++)
     {
+        // cada escrita pode mover o cursor para outro bloco, por isso retoma pelo endereco salvo
         if (fseek(arquivo->dados, posicoes[i], SEEK_SET) != 0 ||
             !ler_registro(arquivo->dados, &registro))
         {
@@ -95,6 +97,7 @@ static int atualizar_por_varredura(ArquivoIndexado *arquivo, CriteriosPoPs *crit
             break;
         }
 
+        // a atualizacao anterior pode ter mudado a ordem das chaves no vetor
         int posicao = buscar_no_indice(arquivo->indice, arquivo->quantidade, registro.idPoPs);
         sucesso = atualizar_pop(arquivo, &registro, posicao, valores);
         liberar_registro(&registro);
@@ -103,10 +106,8 @@ static int atualizar_por_varredura(ArquivoIndexado *arquivo, CriteriosPoPs *crit
     return sucesso;
 }
 
-/**
- * Opção 14. Atualiza os PoPs de cada seleção por ID ou por varredura.
- * Cada solicitação usa o cadastro e o índice resultantes da anterior.
- */
+// opcao 14 - atualiza os pops em lotes de buscas e novos valores
+// mantem o indice de acordo com os ids e enderecos e grava os dois arquivos ao final
 void atualiza_registro(void)
 {
     ArquivoIndexado arquivo;
@@ -116,6 +117,7 @@ void atualiza_registro(void)
         puts("Falha no processamento do arquivo.");
         return;
     }
+    // uma reinsercao substitui a entrada antiga e nao aumenta o numero de chaves
     if (!iniciar_alteracao_pops(&arquivo, 0))
         return;
 
@@ -129,6 +131,7 @@ void atualiza_registro(void)
             break;
         }
         CriteriosPoPs criterios = ler_criterios(m);
+        // se faltar a segunda lista, os textos da busca ainda precisam ser liberados
         if (scanf("%d", &p) != 1)
         {
             liberar_criterios(&criterios);
@@ -137,6 +140,7 @@ void atualiza_registro(void)
         }
         CriteriosPoPs valores = ler_criterios(p);
 
+        // a busca por id pode atualizar o unico candidato assim que os filtros forem conferidos
         if (criterios.buscar_id)
         {
             RegistroPoP registro;
@@ -151,6 +155,7 @@ void atualiza_registro(void)
         else
             sucesso = atualizar_por_varredura(&arquivo, &criterios, &valores);
 
+        // os valores e os criterios tem alocacoes independentes e valem so para esta solicitacao
         liberar_criterios(&criterios);
         liberar_criterios(&valores);
     }

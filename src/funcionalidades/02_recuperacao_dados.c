@@ -4,10 +4,8 @@
 #include "leitura.h"
 #include "escrita.h"
 
-/**
- * Opção 2. Lista as conexões ativas em ordem de RRN.
- * Um arquivo só com registros removidos produz a mesma saída de um arquivo vazio.
- */
+// opcao 2 - mostra as conexoes ativas na ordem dos rrns
+// se o arquivo estiver vazio ou so houver removidos, informa que nao ha registros
 void recuperacao_dados(void)
 {
     char nome[100];
@@ -16,11 +14,13 @@ void recuperacao_dados(void)
     if (arquivo == NULL)
         return;
 
+    // a primeira conexao comeca logo depois dos 17 bytes do cabecalho
     fseek(arquivo, TAM_CABECALHO_CONEXOES, SEEK_SET);
     RegistroConexao registro;
     int encontrados = 0;
     while (ler_conexao(arquivo, &registro))
     {
+        // o leitor tambem avanca sobre removidos, mas nesse caso so a marca e valida
         if (registro.removido == '0')
         {
             imprimir_conexao(&registro);

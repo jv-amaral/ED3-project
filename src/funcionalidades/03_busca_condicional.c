@@ -5,10 +5,8 @@
 #include "escrita.h"
 #include "busca.h"
 
-/**
- * Opção 3. Busca conexões que atendam a todos os critérios da consulta.
- * Cada consulta é independente e pode retornar várias conexões.
- */
+// opcao 3 - procura conexoes pelos campos informados em cada consulta
+// mostra todos os registros ativos que satisfazem o conjunto de criterios
 void busca_condicional(void)
 {
     char nome[100];
@@ -24,12 +22,14 @@ void busca_condicional(void)
         scanf("%d", &quantidade_campos);
         CriteriosConexoes criterios = ler_criterios_conexoes(quantidade_campos);
         RegistroConexao registro;
+        // cada consulta precisa do proprio contador, mesmo quando a anterior teve resultados
         int encontrados = 0;
-        // A consulta anterior pode ter deixado o cursor no fim do arquivo.
+        // volta ao primeiro rrn porque a busca anterior pode ter chegado ao fim do arquivo
         fseek(arquivo, TAM_CABECALHO_CONEXOES, SEEK_SET);
 
         while (ler_conexao(arquivo, &registro))
         {
+            // os dados de um removido nao foram carregados pelo leitor
             if (registro.removido == '0' && verificar_conexao(&criterios, &registro))
             {
                 imprimir_conexao(&registro);

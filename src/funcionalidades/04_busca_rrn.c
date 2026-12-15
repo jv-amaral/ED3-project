@@ -4,10 +4,8 @@
 #include "leitura.h"
 #include "escrita.h"
 
-/**
- * Opção 4. Lê uma conexão pelo RRN, contando as posições a partir de zero.
- * Uma posição removida continua ocupando espaço, mas não produz uma conexão.
- */
+// opcao 4 - acessa uma conexao pelo rrn sem percorrer os registros anteriores
+// um rrn removido ou fora do arquivo produz a mensagem de registro inexistente
 void busca_RRN(void)
 {
     char nome[100];
@@ -19,11 +17,13 @@ void busca_RRN(void)
 
     CabecalhoConexoes cabecalho = ler_cabecalho_conexoes(arquivo);
     RegistroConexao registro;
-    // proxRRN aponta para a primeira posição depois do último registro.
+    // o proximo rrn do cabecalho e a primeira posicao ainda nao gravada
     if (rrn < 0 || rrn >= cabecalho.proxRRN)
         printf("Registro inexistente.\n");
     else
     {
+        // soma os 17 bytes do cabecalho aos 18 bytes de cada posicao anterior
+        // a conversao para long ocorre antes da multiplicacao para ampliar o alcance do calculo
         fseek(arquivo, TAM_CABECALHO_CONEXOES + (long)rrn * TAM_REGISTRO_CONEXAO, SEEK_SET);
         if (ler_conexao(arquivo, &registro) && registro.removido == '0')
             imprimir_conexao(&registro);

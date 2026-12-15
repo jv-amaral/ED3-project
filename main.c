@@ -5,13 +5,15 @@
 #include <stdio.h>
 #include "funcionalidades.h"
 
-// Cada execução trata uma opção, que pode incluir várias consultas.
+// le uma opcao da entrada padrao e executa a funcao correspondente
+// retorna zero mesmo quando nao ha uma opcao valida
 int main(void)
 {
     int funcionalidade;
     if (scanf("%d", &funcionalidade) != 1)
         return 0;
 
+    // a funcao escolhida le os demais argumentos e processa todo o lote
     switch (funcionalidade)
     {
         case 1:

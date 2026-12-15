@@ -7,10 +7,8 @@
 #include "busca.h"
 #include "indice.h"
 
-/**
- * Opção 11. Procura o PoP no índice quando a consulta contém idPoPs.
- * Sem essa chave, examina todos os registros ativos do cadastro.
- */
+// opcao 11 - consulta os pops por id ou por varredura do cadastro
+// carrega o indice uma vez para o lote e libera o vetor ao terminar as buscas
 void busca(void)
 {
     char arquivo_binario[50];
@@ -27,12 +25,13 @@ void busca(void)
         return;
     }
     FILE *index = abrir_arquivo(arquivo_index, "rb");
+    // se o indice falhar, fecha os dados sem repetir a mensagem da abertura
     if (index == NULL)
     {
         fclose(binario);
         return;
     }
-    // O índice só guarda o status e os pares. A quantidade vem do cadastro.
+    // a quantidade de pares vem do cadastro, pois o cabecalho do indice so guarda o status
     CabecalhoPoPs cabecalho = ler_cabecalho(binario);
     int total_indices = 0;
     IndicePoPs *vetor_indices = NULL;
@@ -41,6 +40,7 @@ void busca(void)
         total_indices = cabecalho.nroPoPs;
         vetor_indices = carregar_indice(index, &total_indices);
     }
+    // as consultas usam o vetor em memoria e so precisam manter os dados abertos
     fclose(index);
     if (vetor_indices == NULL)
     {
@@ -57,11 +57,12 @@ void busca(void)
         int m;
         scanf("%d", &m);
         CriteriosPoPs C = ler_criterios(m);
+        // o resultado de uma consulta nao deve influenciar a mensagem da seguinte
         int registro_encontrado = 0;
 
         if (C.buscar_id)
         {
-            // Mesmo uma chave única pode falhar nos demais critérios da consulta.
+            // o id localiza um unico candidato e os demais criterios ainda precisam coincidir
             int posicao_indice = buscar_registro_indexado(binario, vetor_indices, total_indices, &C, &reg);
             if (posicao_indice != -1)
             {
@@ -72,6 +73,7 @@ void busca(void)
         }
         else
         {
+            // sem id, volta ao primeiro bloco para incluir todos os pops que atendam a busca
             fseek(binario, TAM_CABECALHO, SEEK_SET);
 
             while (ler_registro(binario, &reg) == 1)
@@ -84,6 +86,7 @@ void busca(void)
                         registro_encontrado = 1;
                     }
                 }
+                // cada leitura aloca novos nomes, mesmo se o pop nao satisfizer os criterios
                 liberar_registro(&reg);
             }
 
@@ -91,6 +94,7 @@ void busca(void)
         if (registro_encontrado == 0)
             printf("Registro inexistente.\n");
 
+        // os textos da consulta pertencem aos criterios e sao independentes dos nomes do pop
         liberar_criterios(&C);
         printf("\n");
     }

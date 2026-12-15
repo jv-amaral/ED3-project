@@ -5,47 +5,34 @@
 #include "estruturas.h"
 #include "busca.h"
 
-/**
- * Grava um PoP ativo na posição atual. O tamanho do bloco deve incluir os
- * nomes e os dois delimitadores. O espaço que sobrar recebe '$'.
- */
+// grava um pop no bloco atual e completa a sobra com $
 void escrever_registro(FILE *arquivo, const RegistroPoP *registro);
 
-/** Imprime os quatro campos de dados do PoP e representa ausências com NULO. */
+// mostra os campos de dados de um pop ativo
 void imprimir_registro(RegistroPoP *registro);
 
-/** Grava os 18 bytes da conexão no cursor atual. */
+// grava uma conexao na posicao atual
 void escrever_conexao(FILE *arquivo, RegistroConexao *registro);
 
-/** Imprime a conexão com a unidade entre aspas quando preenchida. */
+// mostra os campos de uma conexao ativa
 void imprimir_conexao(RegistroConexao *registro);
 
-/**
- * Encadeia o bloco da posição indicada na lista de removidos. Atualiza o
- * cabeçalho em memória e deixa o cursor no registro seguinte. O chamador
- * retira a chave do índice.
- */
+// encadeia o bloco do pop na lista livre e atualiza o cabecalho em memoria
 void remover_registro(FILE *arquivo, CabecalhoPoPs *cabecalho, RegistroPoP *registro, int64_t posicao);
 
-/** Empilha o RRN, atualiza o cabeçalho em memória e avança ao próximo RRN. */
+// empilha o rrn removido e atualiza o cabecalho em memoria
 void remover_conexao(FILE *arquivo, CabecalhoConexoes *cabecalho, RegistroConexao *registro, int rrn);
 
-/** Reutiliza o topo da pilha ou grava no fim. O chamador persiste o cabeçalho. */
+// usa o rrn livre mais recente ou anexa a conexao ao fim
 void inserir_conexao(FILE *arquivo, CabecalhoConexoes *cabecalho, RegistroConexao *registro);
 
-/** Aplica em memória apenas os campos de valores diferentes de -2. */
+// substitui na conexao apenas os campos informados
 void aplicar_atualizacoes_conexao(RegistroConexao *registro, CriteriosConexoes *valores);
 
-/**
- * Insere o PoP por Worst Fit e retorna a posição em bytes para o índice.
- * Atualiza o cabeçalho em memória e ajusta tamanhoRegistro ao bloco ocupado.
- */
+// insere o pop por worst fit e devolve seu endereco em bytes
 int64_t inserir_pop(FILE *arquivo, CabecalhoPoPs *cabecalho, RegistroPoP *registro);
 
-/**
- * Aplica os campos informados e copia os nomes para o registro. Cabe ao
- * chamador recalcular o tamanho necessário antes de decidir onde gravá-lo.
- */
+// atualiza a copia do pop em memoria e preserva os campos omitidos
 void modifica_registro(RegistroPoP *reg, CriteriosPoPs *NovosValores);
 
 #endif

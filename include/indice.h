@@ -4,10 +4,7 @@
 #include <stdio.h>
 #include "estruturas.h"
 
-/**
- * Dados de um lote das opções 12 a 14. O campo quantidade conta as entradas
- * em uso no índice, uma por PoP ativo.
- */
+// estado do cadastro e do indice durante um lote de alteracoes
 typedef struct
 {
     char nome_dados[100];
@@ -18,42 +15,28 @@ typedef struct
     int quantidade;
 } ArquivoIndexado;
 
-/**
- * Preencha nome_dados e nome_indice antes da chamada. A função abre os dois
- * arquivos, reserva espaço para as novas chaves e marca os binários com '0'.
- * Se retornar 1, conclua o lote com finalizar_alteracao_pops(). Se retornar 0,
- * os arquivos já estão fechados.
- */
+// abre os arquivos e reserva espaco no indice para as insercoes previstas
 int iniciar_alteracao_pops(ArquivoIndexado *arquivo, int insercoes);
 
-/**
- * Salva o índice e o cabeçalho, fecha os dados e libera o vetor. Se erro for
- * diferente de zero, informa a falha e mantém as mudanças já efetuadas.
- */
+// salva as alteracoes feitas, fecha os dados e libera o indice
 void finalizar_alteracao_pops(ArquivoIndexado *arquivo, int erro);
 
-/**
- * Lê exatamente *quantidade pares, conforme nroPoPs no cabeçalho dos dados.
- * O chamador libera o vetor mesmo se vazio. Retorna NULL em caso de erro.
- */
+// le um par por pop ativo e devolve o vetor para o chamador liberar ou null em erro
 IndicePoPs *carregar_indice(FILE *arquivo, int *quantidade);
 
-/** Busca binária por ID. Retorna a posição no vetor ordenado ou -1 se ausente. */
+// devolve a posicao do id no vetor ordenado ou -1 se nao encontrar
 int buscar_no_indice(IndicePoPs *indice, int quantidade, int id);
 
-/** Compara duas entradas por ID crescente para qsort(). */
+// compara entradas por id crescente para o qsort
 int comparar_indices(const void *primeiro, const void *segundo);
 
-/** Remove a entrada da posição indicada e ajusta *quantidade. Ignora -1. */
+// retira uma entrada e ajusta a quantidade sem realocar o vetor
 void retirar_do_indice(IndicePoPs *indice, int *quantidade, int posicao);
 
-/** Recria o índice na ordem do vetor. Retorna 1 se gravar e fechar sem erro. */
+// recria o indice na ordem do vetor e retorna 1 em sucesso
 int salvar_indice(char *nome, IndicePoPs *indice, int quantidade);
 
-/**
- * Insere o par (id, posicao) em ordem e incrementa *quantidade. O chamador
- * deve garantir que a chave seja única e que haja espaço no vetor.
- */
+// insere o par de id e endereco no vetor com espaco ja reservado
 void inserir_no_indice(IndicePoPs *indice, int *quantidade, int id, int64_t posicao);
 
 #endif

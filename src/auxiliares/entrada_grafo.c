@@ -4,24 +4,23 @@
 #include "entrada_grafo.h"
 #include "leitura.h"
 
-/**
- * Consome um par de nome de arquivo e campo de junção. Só idPoPs é aceito.
- * Devolve o arquivo aberto ou NULL. A opção que iniciou a consulta cuida da
- * mensagem de falha.
- */
+// le o nome do binario e o campo de juncao e aceita somente o identificador do pop
+// libera o nome e devolve o arquivo aberto no inicio ou null em falha
+// o chamador fecha o arquivo e a funcionalidade informa o erro
 static FILE *ler_arquivo_de_juncao(void)
 {
     char *nome = ler_valor();
     char campo[32];
     FILE *arquivo = NULL;
+    // a abertura direta permite usar a mensagem de falha especifica das operacoes de grafo
     if (nome != NULL && scanf("%31s", campo) == 1 && strcmp(campo, "idPoPs") == 0)
         arquivo = fopen(nome, "rb");
     free(nome);
     return arquivo;
 }
 
-// As opções 17 e 18 terminam a entrada após os dois pares de arquivo e campo.
-// Nas opções 19 e 20, o número de consultas vem logo em seguida.
+// le o cadastro e as conexoes e, se consultas nao for nulo, le tambem o tamanho do lote
+// fecha os dois arquivos e retorna o grafo para o chamador liberar ou null em caso de erro
 Grafo *ler_grafo_da_entrada(int *consultas)
 {
     FILE *pops = ler_arquivo_de_juncao();
@@ -31,18 +30,22 @@ Grafo *ler_grafo_da_entrada(int *consultas)
     Grafo *grafo = NULL;
     if (conexoes != NULL)
     {
+        // as opcoes 17 e 18 terminam a entrada nos nomes dos campos
+        // nas opcoes 19 e 20 a quantidade pode ser zero, mas nao negativa
         if (consultas == NULL || (scanf("%d", consultas) == 1 && *consultas >= 0))
             grafo = carregar_grafo(pops, conexoes);
+        // os nomes e as listas do grafo ja estao em memoria e independem dos binarios
         fclose(conexoes);
     }
     fclose(pops);
     return grafo;
 }
 
-// O número da consulta faz parte da entrada. A ordem de processamento é a
-// de leitura, independentemente da numeração.
+// le o numero da consulta, preenche origem e destino e le a parada se for solicitada
+// retorna 1 se obteve todos os valores esperados e 0 se faltar algum inteiro
 int ler_consulta_grafo(int *origem, int *destino, int *parada)
 {
+    // o numero identifica a consulta na entrada, mas as respostas seguem a ordem de leitura
     int vez;
     if (scanf("%d %d %d", &vez, origem, destino) != 3)
         return 0;

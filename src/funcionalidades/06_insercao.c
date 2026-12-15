@@ -4,10 +4,8 @@
 #include "leitura.h"
 #include "escrita.h"
 
-/**
- * Opção 6. Insere as conexões na ordem de entrada. Enquanto houver RRNs
- * na pilha de removidos, o arquivo pode receber registros sem crescer.
- */
+// opcao 6 - insere as conexoes lidas da entrada padrao e exibe a soma do binario
+// usa os rrns livres antes de acrescentar registros ao fim do arquivo
 void insercao(void)
 {
     char nome[100];
@@ -18,13 +16,16 @@ void insercao(void)
         return;
 
     CabecalhoConexoes cabecalho = ler_cabecalho_conexoes(arquivo);
+    // o status permanece em zero durante todo o lote
     alterar_status(arquivo, '0');
     for (int i = 0; i < quantidade; i++)
     {
         RegistroConexao registro = ler_conexao_terminal();
+        // cada insercao atualiza o topo em memoria para a proxima aproveitar outro rrn
         inserir_conexao(arquivo, &cabecalho, &registro);
     }
 
+    // o cabecalho final precisa refletir tanto os espacos usados quanto os novos rrns
     cabecalho.status = '1';
     escrever_cabecalho_conexoes(arquivo, &cabecalho);
     fclose(arquivo);

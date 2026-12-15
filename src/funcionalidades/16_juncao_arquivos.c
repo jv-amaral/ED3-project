@@ -4,11 +4,9 @@
 #include "arquivos.h"
 #include "leitura.h"
 
-/**
- * Opção 16. Faz a junção de dois arquivos ordenados por idPoPs (merge join).
- * Emite uma linha por PoP com todas as conexões em que ele é o primeiro ponto
- * do par. A junção preserva o sentido e a unidade de cada registro.
- */
+// opcao 16 - junta os arquivos ordenados pelo id do pop usando merge join
+// imprime uma linha por pop com todas as conexoes em que ele aparece como origem
+// fecha os arquivos de leitura sem alterar os dados
 void juncao_arquivos(void)
 {
     char nome_pops[100], campo_pops[32];
@@ -31,6 +29,7 @@ void juncao_arquivos(void)
         return;
     }
 
+    // a leitura dos cabecalhos posiciona os dois cursores nos primeiros registros
     CabecalhoPoPs cab_pops = ler_cabecalho(arq_pops);
     CabecalhoConexoes cab_con = ler_cabecalho_conexoes(arq_con);
     if (ferror(arq_pops) || ferror(arq_con) || cab_pops.nroPoPs < 0 || cab_con.proxRRN < 0)
@@ -47,9 +46,10 @@ void juncao_arquivos(void)
     int tem_con = ler_conexao(arq_con, &con);
     int encontrados = 0;
 
-    // Como os arquivos estão ordenados, só o lado com o menor ID precisa avançar.
+    // o fim de qualquer arquivo encerra as possibilidades de correspondencia
     while (tem_pop && tem_con)
     {
+        // ignora os removidos antes de comparar ids, pois seus dados nao foram lidos
         if (pop.removido == '1')
         {
             tem_pop = ler_registro(arq_pops, &pop);
@@ -61,6 +61,8 @@ void juncao_arquivos(void)
             continue;
         }
 
+        // como os ids estao em ordem crescente, o menor nao tera par mais adiante
+        // avanca so nesse arquivo e guarda o registro do outro para a proxima comparacao
         if (pop.idPoPs < con.idPoPs)
         {
             liberar_registro(&pop);
@@ -72,17 +74,20 @@ void juncao_arquivos(void)
         }
         else
         {
-            // Mantém o PoP atual até consumir todo o grupo de conexões com o mesmo ID.
+            // os dados do pop aparecem uma unica vez antes do grupo de conexoes
             printf("%d %s %s %s", pop.idPoPs,
                    pop.nomePoPs[0] == '\0' ? "NULO" : pop.nomePoPs,
                    pop.nomePais[0] == '\0' ? "NULO" : pop.nomePais,
                    pop.siglaPais[0] == '$' ? "NULO" : pop.siglaPais);
 
+            // um removido pode ficar entre conexoes da mesma origem sem encerrar o grupo
+            // a primeira conexao com outro id fica guardada para a proxima iteracao
             while (tem_con && (con.removido == '1' || con.idPoPs == pop.idPoPs))
             {
                 if (con.removido == '0')
                 {
                     printf(" %d ", con.idPoPsConectado);
+                    // a velocidade e a unidade podem ser nulas de forma independente
                     if (con.velocidade == -1)
                         printf("NULO ");
                     else
@@ -103,6 +108,7 @@ void juncao_arquivos(void)
         }
     }
 
+    // se as conexoes acabaram primeiro, ainda pode haver um pop com nomes alocados
     if (tem_pop)
         liberar_registro(&pop);
     if (encontrados == 0)

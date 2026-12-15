@@ -6,11 +6,8 @@
 #include "arquivos.h"
 #include "ordenacao.h"
 
-/**
- * Permite criar a saída ou sobrescrever outro arquivo. A comparação de
- * dispositivo e inode protege a entrada mesmo se os caminhos forem links
- * para o mesmo arquivo. Falhas de acesso também impedem a gravação.
- */
+// compara os caminhos de entrada e saida antes de abrir a saida para escrita
+// retorna 1 se o destino nao existe ou e outro arquivo e 0 se for o mesmo ou houver erro
 static int saida_distinta(const char *entrada, const char *saida)
 {
     struct stat origem, destino;
@@ -18,14 +15,12 @@ static int saida_distinta(const char *entrada, const char *saida)
         return 0;
     if (stat(saida, &destino) != 0)
         return errno == ENOENT;
+    // dois caminhos diferentes podem indicar o mesmo dispositivo e inode por meio de links
     return origem.st_dev != destino.st_dev || origem.st_ino != destino.st_ino;
 }
 
-/**
- * Opção 15. Ordena os registros ativos em uma cópia compactada.
- * O tipo 1 seleciona conexões e o tipo 2 seleciona PoPs. A posição de cada
- * campo na lista de prioridades define em que ordem comparar as chaves.
- */
+// opcao 15 - gera uma copia ordenada e compactada dos registros ativos
+// libera as prioridades e fecha a entrada antes de exibir a soma da saida ou a falha
 void ordenar_arquivo(void)
 {
     char nome_entrada[100];
@@ -39,6 +34,7 @@ void ordenar_arquivo(void)
         return;
     }
 
+    // valida as prioridades e o destino antes de qualquer abertura que possa truncar dados
     int *campos = ler_campos_ordenacao(tipo_arquivo, qtd_campos);
     if (campos == NULL || !saida_distinta(nome_entrada, nome_saida))
     {
@@ -55,11 +51,13 @@ void ordenar_arquivo(void)
     }
 
     int sucesso;
+    // o tipo 1 usa registros fixos de conexoes e o tipo 2 usa os blocos variaveis dos pops
     if (tipo_arquivo == 1)
         sucesso = ordenar_arquivo_conexoes(entrada, nome_saida, campos, qtd_campos);
     else
         sucesso = ordenar_arquivo_pops(entrada, nome_saida, campos, qtd_campos);
 
+    // cada rotina de ordenacao fecha sua saida e deixa a entrada com o chamador
     fclose(entrada);
     free(campos);
 

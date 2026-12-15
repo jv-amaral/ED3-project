@@ -3,11 +3,8 @@
 #include "entrada_grafo.h"
 #include "grafo.h"
 
-/**
- * Opção 20. Para cada origem, destino e parada, imprime a menor soma das
- * velocidades dos dois trechos em Mbps. Se faltar um PoP ou um dos trechos,
- * o resultado da consulta é -1.
- */
+// opcao 20 - mostra o menor comprimento entre origem e destino com parada obrigatoria
+// carrega o grafo uma vez e o libera mesmo quando a leitura de uma consulta falha
 void caminho_minimo(void)
 {
     int n;
@@ -22,6 +19,7 @@ void caminho_minimo(void)
     {
         int origem, destino, parada;
         double comprimento;
+        // o ultimo id lido e a parada que serve de origem para a busca de dijkstra
         if (!ler_consulta_grafo(&origem, &destino, &parada) ||
             !caminho_minimo_com_parada(grafo, origem, destino, parada, &comprimento))
         {
@@ -29,6 +27,7 @@ void caminho_minimo(void)
             break;
         }
 
+        // um pop ausente ou trecho inacessivel gera -1 sem unidade para esta consulta
         if (comprimento < 0.0)
             printf("Comprimento do caminho entre %d e %d parando em %d: -1\n",
                    origem, destino, parada);

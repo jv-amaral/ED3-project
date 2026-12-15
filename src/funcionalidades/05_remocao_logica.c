@@ -5,10 +5,8 @@
 #include "escrita.h"
 #include "busca.h"
 
-/**
- * Opção 5. Remove logicamente as conexões selecionadas em cada busca.
- * A última posição liberada fica no topo da pilha para a próxima inserção.
- */
+// opcao 5 - remove logicamente as conexoes selecionadas em cada busca
+// empilha os rrns livres e exibe a soma do binario ao final do lote
 void remocao_logica(void)
 {
     char nome[100];
@@ -19,6 +17,7 @@ void remocao_logica(void)
         return;
 
     CabecalhoConexoes cabecalho = ler_cabecalho_conexoes(arquivo);
+    // marca o arquivo antes da primeira alteracao para sinalizar uma escrita interrompida
     alterar_status(arquivo, '0');
 
     for (int i = 0; i < quantidade_remocoes; i++)
@@ -27,19 +26,21 @@ void remocao_logica(void)
         scanf("%d", &quantidade_campos);
         CriteriosConexoes criterios = ler_criterios_conexoes(quantidade_campos);
         RegistroConexao registro;
+        // reinicia o rrn junto com o cursor para que ambos indiquem a mesma posicao
         int rrn = 0;
         fseek(arquivo, TAM_CABECALHO_CONEXOES, SEEK_SET);
 
         while (ler_conexao(arquivo, &registro))
         {
+            // uma conexao removida em outra busca nao pode entrar duas vezes na pilha
             if (registro.removido == '0' && verificar_conexao(&criterios, &registro))
                 remover_conexao(arquivo, &cabecalho, &registro, rrn);
-            // O RRN identifica a posição física, inclusive quando o registro foi removido.
+            // mesmo quando o leitor pula um removido, a posicao fisica continua contando
             rrn++;
         }
     }
 
-    // O cabeçalho reúne as remoções de todas as buscas do lote.
+    // grava de uma vez o novo topo, os contadores acumulados e o status consistente
     cabecalho.status = '1';
     escrever_cabecalho_conexoes(arquivo, &cabecalho);
     fclose(arquivo);

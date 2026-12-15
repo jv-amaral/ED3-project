@@ -4,32 +4,25 @@
 #include <stdio.h>
 #include "estruturas.h"
 
-/**
- * Abre um binário existente para leitura ou atualização e exige status '1'.
- * Em caso de falha, imprime a mensagem de erro e retorna NULL. Em caso de
- * sucesso, o chamador recebe o arquivo no início e deve fechá-lo.
- */
+// abre um binario consistente no inicio ou retorna null em falha
 FILE *abrir_arquivo(char *nome, char *modo);
 
-/** Lê o cabeçalho de PoPs desde o início e deixa o cursor no primeiro registro. */
+// le o cabecalho dos pops e posiciona no primeiro bloco
 CabecalhoPoPs ler_cabecalho(FILE *arquivo);
 
-/** Grava o cabeçalho de PoPs, inclusive o status que o chamador definiu. */
+// grava o cabecalho dos pops com o status recebido
 void escrever_cabecalho(FILE *arquivo, CabecalhoPoPs *cabecalho);
 
-/** Altera só o primeiro byte e descarrega o buffer. O cursor fica após o status. */
+// altera somente o primeiro byte e descarrega o buffer de escrita
 void alterar_status(FILE *arquivo, char status);
 
-/** Lê o cabeçalho de conexões desde o início e posiciona o cursor no RRN 0. */
+// le o cabecalho de conexoes e posiciona no rrn zero
 CabecalhoConexoes ler_cabecalho_conexoes(FILE *arquivo);
 
-/** Grava o cabeçalho de conexões e posiciona o cursor no RRN 0. */
+// grava os 17 bytes de controle do arquivo de conexoes
 void escrever_cabecalho_conexoes(FILE *arquivo, CabecalhoConexoes *cabecalho);
 
-/**
- * Reabre o binário pelo nome e imprime a soma dos bytes dividida por 100.
- * Feche o arquivo de escrita antes de chamar esta função.
- */
+// reabre o arquivo pelo nome para exibir a soma dos bytes dividida por 100
 void BinarioNaTela(char *arquivo);
 
 #endif
